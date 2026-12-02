@@ -388,6 +388,33 @@
       .join("\n");
   }
 
+  // 진행자료에서 뽑은 고유명·용어를 교정 용어집 줄로 만듭니다.
+  function materialGlossaryText(bulletin) {
+    const row = bulletin && typeof bulletin === "object" ? bulletin : null;
+    if (!row) return "";
+    const lines = [];
+    const push = (value) => {
+      const text = String(value || "").replace(/[<>\r\n]/g, " ").replace(/\s+/g, " ").trim();
+      if (!text || text.length > 80) return;
+      const bullet = text.startsWith("-") ? text : `- ${text}`;
+      if (lines.includes(bullet)) return;
+      lines.push(bullet);
+    };
+    [].concat(row.properNouns || []).forEach(push);
+    [].concat(row.terms || []).forEach(push);
+    if (!lines.length) return "";
+    const kind = String(row.materialKind || "진행자료").trim() || "진행자료";
+    return [`[진행자료(${kind}) 고유명·용어 — STT·교정에 우선 반영]`, ...lines].join("\n").slice(0, 2400);
+  }
+
+  // 교회 용어집과 진행자료 고유명을 한 교정 용어집으로 합칩니다.
+  function mergeSessionGlossary(churchGlossary, bulletin, churchName) {
+    const base = String(churchGlossary || "").trim()
+      || defaultGlossary(churchName);
+    const material = materialGlossaryText(bulletin);
+    return [base, material].filter(Boolean).join("\n\n").slice(0, 12000);
+  }
+
   function sessionContextText(parts) {
     const bulletin = parts && parts.bulletin ? parts.bulletin : null;
     const preacher = parts && parts.preacher ? parts.preacher : null;
@@ -405,11 +432,16 @@
     if (bulletin) {
       const hymns = [].concat(bulletin.hymnNumbers || []).map((item) => clipLine(item, 40)).filter(Boolean);
       const songs = [].concat(bulletin.songTitles || []).map((item) => clipLine(item, 80)).filter(Boolean);
+      const nouns = [].concat(bulletin.properNouns || []).map((item) => clipLine(item, 80)).filter(Boolean);
+      const materialTerms = [].concat(bulletin.terms || []).map((item) => clipLine(item, 80)).filter(Boolean);
+      if (bulletin.materialKind) lines.push(`진행자료 종류: ${clipLine(bulletin.materialKind, 40)}`);
       if (hymns.length) lines.push(`찬송 번호: ${hymns.join(", ")}`);
       if (songs.length) lines.push(`찬양·찬송 제목: ${songs.join(", ")}`);
       if (bulletin.scripture) lines.push(`성경: ${clipLine(bulletin.scripture, 300)}`);
       if (bulletin.sermonTitle) lines.push(`설교 제목: ${clipLine(bulletin.sermonTitle, 200)}`);
       if (bulletin.preacherName) lines.push(`주보의 설교자: ${clipLine(bulletin.preacherName, 80)}`);
+      if (nouns.length) lines.push(`고유명: ${nouns.join(", ")}`);
+      if (materialTerms.length) lines.push(`자료 용어: ${materialTerms.join(", ")}`);
       if (bulletin.extractedText) lines.push(`주보 본문: ${clipLine(bulletin.extractedText, 800)}`);
     }
     return lines.join("\n").slice(0, 3600);
@@ -420,6 +452,8 @@
     if (bulletin) {
       [].concat(bulletin.songTitles || []).forEach((item) => words.push(item));
       [].concat(bulletin.hymnNumbers || []).forEach((item) => words.push(item));
+      [].concat(bulletin.properNouns || []).forEach((item) => words.push(item));
+      [].concat(bulletin.terms || []).forEach((item) => words.push(item));
       if (bulletin.sermonTitle) words.push(bulletin.sermonTitle);
       if (bulletin.preacherName) words.push(bulletin.preacherName);
       if (bulletin.scripture) words.push(bulletin.scripture);
@@ -636,6 +670,8 @@
     underRoot,
     defaultGlossary,
     keywordsFromGlossary,
+    materialGlossaryText,
+    mergeSessionGlossary,
     sttPrompt,
     isGuidanceEcho,
     stripGuidance,

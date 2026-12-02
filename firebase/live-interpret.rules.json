@@ -100,7 +100,8 @@
         },
         "glossary": {
           ".read": "auth != null && (auth.uid === root.child('live-interpret/admin/uid').val() || auth.uid === root.child('live-interpret/churches').child($churchId).child('account/uid').val())",
-          ".write": "auth != null && auth.uid === root.child('live-interpret/admin/uid').val()"
+          ".write": "auth != null && (auth.uid === root.child('live-interpret/admin/uid').val() || auth.uid === root.child('live-interpret/churches').child($churchId).child('account/uid').val())",
+          ".validate": "newData.isString() && newData.val().length <= 12000"
         },
         "model": {
           ".read": "auth != null && (auth.uid === root.child('live-interpret/admin/uid').val() || auth.uid === root.child('live-interpret/churches').child($churchId).child('account/uid').val())",

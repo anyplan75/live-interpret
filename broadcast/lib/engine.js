@@ -6,6 +6,7 @@ const {
   isPreacherId,
   isModelId,
   redactSecrets,
+  mergeSessionGlossary,
   sessionContextText,
   promptSpeechText,
   contextKeywords,
@@ -1820,7 +1821,7 @@ class Engine {
     const church = await firebase.getChurch(opts.churchId);
     if (!church) throw new Error("계정을 찾지 못했습니다. 관리 페이지에서 계정을 먼저 추가해 주세요.");
     if (!church.active) throw new Error("이 계정은 비활성 상태입니다. 관리 페이지에서 활성화해 주세요.");
-    const glossary = church.glossary && church.glossary.trim()
+    const churchGlossary = church.glossary && church.glossary.trim()
       ? church.glossary
       : defaultGlossary(church.name);
     const model = isModelId(church.model) ? church.model : defaultModel;
@@ -1855,12 +1856,22 @@ class Engine {
       const staged = opts.bulletinExtracted && typeof opts.bulletinExtracted === "object"
         ? bulletin.normalizeBulletin(opts.bulletinExtracted)
         : null;
-      extracted = staged && (staged.songTitles.length || staged.hymnNumbers.length || staged.scripture || staged.sermonTitle || staged.extractedText)
+      const hasStaged = staged && (
+        staged.songTitles.length
+        || staged.hymnNumbers.length
+        || staged.scripture
+        || staged.sermonTitle
+        || staged.extractedText
+        || (staged.properNouns && staged.properNouns.length)
+        || (staged.terms && staged.terms.length)
+      );
+      extracted = hasStaged
         ? staged
         : await bulletin.analyzeBulletinImage({
           apiKey,
           model,
           imagePath: stored.absolutePath,
+          materialKind: opts.bulletinMaterialKind || (staged && staged.materialKind) || "진행자료",
           fetchImpl: opts.fetchImpl,
         });
       const record = bulletin.bulletinRecord(stored.imageRef, extracted);
@@ -1887,7 +1898,8 @@ class Engine {
     }
     const sessionContext = sessionContextText({ bulletin: extracted, preacher: selected });
     const extraKeywords = contextKeywords(extracted, selected);
-    this.sessionGlossary = glossary;
+    // 교회 용어집 + 진행자료 고유명·용어를 교정·인식 프롬프트에 같이 넣습니다.
+    this.sessionGlossary = mergeSessionGlossary(churchGlossary, extracted, church.name);
     this.sessionContext = sessionContext;
     this.sessionKeywords = extraKeywords;
     this.sessionPauseTails = preacherLib.pauseTails(selected);

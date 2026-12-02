@@ -20,6 +20,31 @@ function asList(value) {
   return [];
 }
 
+function clipNoun(value) {
+  return String(value || "").replace(/[<>\r\n]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+}
+
+function asNounList(value) {
+  const seen = new Set();
+  const out = [];
+  asList(value).forEach((item) => {
+    const text = clipNoun(item);
+    if (!text) return;
+    const key = text.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(text);
+  });
+  return out.slice(0, 40);
+}
+
+function normalizeMaterialKind(value) {
+  const name = String(value || "").trim();
+  const known = ["주보", "강연자료", "성경말씀", "찬송가", "공동기도문", "회의자료", "진행자료", "기초자료"];
+  if (known.includes(name)) return name;
+  return name ? clipNoun(name).slice(0, 40) : "진행자료";
+}
+
 function normalizeBulletin(raw) {
   const data = raw && typeof raw === "object" ? raw : {};
   const hymnNumbers = asList(data.hymnNumbers || data.hymns);
@@ -28,7 +53,20 @@ function normalizeBulletin(raw) {
   const sermonTitle = String(data.sermonTitle || data.title || "").trim();
   const preacherName = String(data.preacherName || data.preacher || "").trim();
   const extractedText = String(data.extractedText || data.text || "").trim();
-  return { hymnNumbers, songTitles, scripture, sermonTitle, preacherName, extractedText };
+  const properNouns = asNounList(data.properNouns || data.names || data.entities);
+  const terms = asNounList(data.terms || data.glossaryTerms || data.vocab);
+  const materialKind = normalizeMaterialKind(data.materialKind || data.kind || data.sheetName);
+  return {
+    hymnNumbers,
+    songTitles,
+    scripture,
+    sermonTitle,
+    preacherName,
+    extractedText,
+    properNouns,
+    terms,
+    materialKind,
+  };
 }
 
 function bulletinRecord(imageRef, extracted) {
@@ -83,6 +121,31 @@ function writeExtractionFile(dir, imageRef, extracted) {
   return record;
 }
 
+function analysisPrompt(materialKind) {
+  const kind = normalizeMaterialKind(materialKind);
+  const intro = kind === "주보"
+    ? "한국 교회 예배 주보 사진이다."
+    : kind === "강연자료"
+      ? "강연·발표 자료(순서·슬라이드·원고) 사진이다."
+      : kind === "회의자료"
+        ? "회의 안건·순서 자료 사진이다."
+        : kind === "성경말씀"
+          ? "성경·말씀 본문 사진이다."
+          : kind === "찬송가"
+            ? "찬송·찬양 가사·곡 사진이다."
+            : kind === "공동기도문"
+              ? "공동으로 읽는 기도문·신앙고백 사진이다."
+              : `한국 교회·강연 진행자료(${kind}) 사진이다.`;
+  return [
+    intro,
+    "찬송·찬양 번호, 곡 제목, 성경 본문, 설교·강연 제목, 설교자·발표자 이름을 추출하라.",
+    "고유명사(사람·장소·단체·프로그램 이름)는 properNouns 배열에 넣고, 교정에 쓸 전문 용어는 terms 배열에 넣어라.",
+    "보이지 않는 항목은 빈 문자열이나 빈 배열로 두어라. 추측으로 채우지 마라.",
+    "JSON만 반환하라.",
+    '{"hymnNumbers":[""],"songTitles":[""],"scripture":"","sermonTitle":"","preacherName":"","extractedText":"","properNouns":[""],"terms":[""]}',
+  ].join("\n");
+}
+
 async function analyzeBulletinImage(opts) {
   const imagePath = opts.imagePath;
   const apiKey = opts.apiKey;
@@ -92,13 +155,8 @@ async function analyzeBulletinImage(opts) {
   const mime = mimeFor(ext);
   const fetchImpl = opts.fetchImpl || fetch;
   const model = opts.model || "gpt-4o-mini";
-  const prompt = [
-    "한국 교회 예배 주보 사진이다.",
-    "찬송·찬양 번호, 곡 제목, 성경 본문, 설교 제목, 설교자 이름을 추출하라.",
-    "보이지 않는 항목은 빈 문자열이나 빈 배열로 두어라. 추측으로 채우지 마라.",
-    "JSON만 반환하라.",
-    '{"hymnNumbers":[""],"songTitles":[""],"scripture":"","sermonTitle":"","preacherName":"","extractedText":""}',
-  ].join("\n");
+  const materialKind = normalizeMaterialKind(opts.materialKind || opts.sheetName || opts.name);
+  const prompt = analysisPrompt(materialKind);
   const response = await fetchImpl("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -126,11 +184,14 @@ async function analyzeBulletinImage(opts) {
   const content = data.choices && data.choices[0] && data.choices[0].message
     ? data.choices[0].message.content
     : "";
-  return normalizeBulletin(parseJsonSafe(content));
+  const extracted = normalizeBulletin(parseJsonSafe(content));
+  extracted.materialKind = materialKind;
+  return extracted;
 }
 
 module.exports = {
   normalizeBulletin,
+  normalizeMaterialKind,
   bulletinRecord,
   stageBulletin,
   persistBulletinImage,

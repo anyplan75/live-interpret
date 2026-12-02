@@ -827,6 +827,22 @@
     }) || null;
   }
 
+  function glossaryMsg(text) {
+    const el = document.getElementById("churchGlossaryMsg");
+    if (el) el.textContent = String(text || "");
+  }
+
+  async function loadChurchGlossary() {
+    const box = document.getElementById("churchGlossary");
+    if (!box || !churchId) return "";
+    const raw = await dbGet(`churches/${churchId}/glossary`);
+    const text = typeof raw === "string" && raw.trim()
+      ? raw
+      : LI.catalog.defaultGlossary(placeName || "");
+    if (fieldIdle("churchGlossary")) box.value = text;
+    return text;
+  }
+
   async function refreshPreachers() {
     if (!churchId) {
       preacherCache = [];
@@ -888,10 +904,10 @@
     const mode = normalizeSessionKind(kind);
     if (slots) slots.setAttribute("data-mode", mode);
     if (!hint) return;
-    if (mode === "강연") hint.textContent = "강연 모드: 강연자료를 올리면 순서·제목을 뽑아 교정에 씁니다.";
-    else if (mode === "예배") hint.textContent = "예배 모드: 주보·성경·찬송·공동기도문을 올리면 기초 자료로 참고합니다.";
-    else if (mode === "회의") hint.textContent = "회의 모드: 회의자료를 올리면 안건·순서를 참고합니다.";
-    else hint.textContent = "모드를 고르면 올릴 자료 칸이 바뀝니다. 사진·이미지로 올리면 방송실에서 분석해 교정에 씁니다.";
+    if (mode === "강연") hint.textContent = "강연 모드: 강연자료를 올리면 순서·제목·고유명을 뽑아 교정에 씁니다.";
+    else if (mode === "예배") hint.textContent = "예배 모드: 주보·성경·찬송·공동기도문을 올리면 고유명·용어를 교정에 반영합니다.";
+    else if (mode === "회의") hint.textContent = "회의 모드: 회의자료를 올리면 안건·순서·고유명을 교정에 참고합니다.";
+    else hint.textContent = "모드를 고르면 올릴 자료 칸이 바뀝니다. 사진·이미지로 올리면 방송실에서 분석해 고유명·용어를 교정에 씁니다.";
   }
 
   function appendMaterialLog(name) {
@@ -1325,6 +1341,7 @@
     }
     await requireChurch();
     await refreshPreachers().catch(() => {});
+    await loadChurchGlossary().catch(() => {});
     openDesk(session.email);
   }
 
@@ -1626,6 +1643,41 @@
   paintRoleLabel("");
   paintMaterialMode("");
   paintPhoneCount(0);
+
+  document.getElementById("saveChurchGlossary").addEventListener("click", async () => {
+    try {
+      await ensureToken();
+      if (!churchId) throw new Error("계정을 먼저 열어 주세요.");
+      const box = document.getElementById("churchGlossary");
+      const text = String(box && box.value || "").trim();
+      if (!text) {
+        glossaryMsg("용어집이 비어 있습니다. 한 줄 이상 적어 주세요.");
+        return;
+      }
+      if (text.length > 12000) {
+        glossaryMsg("용어집이 너무 깁니다. 12,000자 이하로 줄여 주세요.");
+        return;
+      }
+      await dbPut(`churches/${churchId}/glossary`, text);
+      glossaryMsg("계정 용어집을 저장했습니다. 다음 방송 교정에 반영됩니다.");
+    } catch (err) {
+      glossaryMsg(personText(err));
+    }
+  });
+
+  document.getElementById("resetChurchGlossary").addEventListener("click", async () => {
+    try {
+      await ensureToken();
+      if (!churchId) throw new Error("계정을 먼저 열어 주세요.");
+      const text = LI.catalog.defaultGlossary(placeName || "");
+      const box = document.getElementById("churchGlossary");
+      if (box) box.value = text;
+      await dbPut(`churches/${churchId}/glossary`, text);
+      glossaryMsg("기본 예배 용어집으로 되돌렸습니다.");
+    } catch (err) {
+      glossaryMsg(personText(err));
+    }
+  });
 
   document.querySelectorAll("#materialSlots input[type='file'][data-material]").forEach((input) => {
     input.addEventListener("change", async (event) => {
