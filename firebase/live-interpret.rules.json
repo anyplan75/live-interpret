@@ -100,7 +100,8 @@
         },
         "glossary": {
           ".read": "auth != null && (auth.uid === root.child('live-interpret/admin/uid').val() || auth.uid === root.child('live-interpret/churches').child($churchId).child('account/uid').val())",
-          ".write": "auth != null && auth.uid === root.child('live-interpret/admin/uid').val()"
+          ".write": "auth != null && (auth.uid === root.child('live-interpret/admin/uid').val() || auth.uid === root.child('live-interpret/churches').child($churchId).child('account/uid').val())",
+          ".validate": "newData.isString() && newData.val().length <= 12000"
         },
         "model": {
           ".read": "auth != null && (auth.uid === root.child('live-interpret/admin/uid').val() || auth.uid === root.child('live-interpret/churches').child($churchId).child('account/uid').val())",
@@ -182,6 +183,13 @@
           "subtitles": {
             ".read": "root.child('live-interpret/churches').child($churchId).child('active').val() !== false",
             ".write": "auth != null && auth.uid === root.child('live-interpret/churches').child($churchId).child('account/uid').val() && root.child('live-interpret/churches').child($churchId).child('active').val() !== false"
+          },
+          "audience": {
+            ".read": "root.child('live-interpret/churches').child($churchId).child('active').val() !== false || (auth != null && (auth.uid === root.child('live-interpret/admin/uid').val() || auth.uid === root.child('live-interpret/churches').child($churchId).child('account/uid').val()))",
+            "$viewerId": {
+              ".write": "root.child('live-interpret/churches').child($churchId).child('active').val() !== false && $viewerId.matches(/^[A-Za-z0-9_-]{12,40}$/) && (!newData.exists() || (newData.hasChildren(['at', 'lang']) && newData.child('at').isNumber() && newData.child('at').val() > 0 && newData.child('lang').isString() && newData.child('lang').val().length > 0 && newData.child('lang').val().length <= 12 && (!newData.child('hear').exists() || newData.child('hear').isBoolean()) && !newData.child('text').exists() && !newData.child('password').exists() && !newData.child('rate').exists()))",
+              ".validate": "!newData.exists() || (newData.hasChildren(['at', 'lang']) && newData.child('at').isNumber() && newData.child('lang').isString() && newData.child('lang').val().length <= 12)"
+            }
           },
           "usage": {
             ".write": "auth != null && auth.uid === root.child('live-interpret/churches').child($churchId).child('account/uid').val() && root.child('live-interpret/churches').child($churchId).child('active').val() !== false",

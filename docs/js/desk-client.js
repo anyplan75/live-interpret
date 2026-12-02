@@ -208,6 +208,60 @@
     return churchId;
   }
 
+  function paintAudienceCount(raw) {
+    const el = document.getElementById("audienceCountLine");
+    if (!el || !LI.audience) return;
+    const n = LI.audience.countActive(raw);
+    el.textContent = `웹 청중: ${n}명 (최대 ${LI.catalog.MAX_WEB_AUDIENCE}명 · 휴대폰 입력 ${LI.catalog.MAX_PHONE_INPUTS}대와 별개 · 요금 없음)`;
+  }
+
+  let stopAudience = null;
+
+  function watchAudience() {
+    if (stopAudience) stopAudience();
+    let stopped = false;
+    let source = null;
+    let current = null;
+    let timer = null;
+    const open = async () => {
+      if (stopped || !churchId) return;
+      try { await ensureToken(); } catch (_) {
+        timer = setTimeout(open, 2000);
+        return;
+      }
+      source = new EventSource(authed(dbUrl(`churches/${churchId}/live/audience`)));
+      const onEvent = (event) => {
+        let payload = null;
+        try { payload = JSON.parse(event.data); } catch (err) { return; }
+        // put의 data는 { path, data }, patch도 합쳐 전체를 다시 읽기보다 누적합니다.
+        if (event.type === "put") {
+          if (payload && payload.path === "/") current = payload.data || null;
+          else if (payload && typeof payload.path === "string" && payload.path.startsWith("/")) {
+            const id = payload.path.slice(1).split("/")[0];
+            if (!current || typeof current !== "object") current = {};
+            if (payload.data == null) delete current[id];
+            else current[id] = payload.data;
+          }
+        } else if (event.type === "patch" && payload && payload.path === "/" && payload.data) {
+          current = { ...(current || {}), ...payload.data };
+        }
+        paintAudienceCount(current);
+      };
+      source.addEventListener("put", onEvent);
+      source.addEventListener("patch", onEvent);
+      source.onerror = () => {
+        try { source.close(); } catch (err) { /* 끊긴 줄은 다시 엽니다 */ }
+        if (!stopped) timer = setTimeout(open, 2000);
+      };
+    };
+    open();
+    stopAudience = () => {
+      stopped = true;
+      clearTimeout(timer);
+      if (source) source.close();
+    };
+  }
+
   function watchStatus() {
     if (stopWatch) stopWatch();
     let stopped = false;
@@ -440,15 +494,28 @@
     const box = document.getElementById("captionLinks");
     if (!box || !churchId) return;
     const home = LI.catalog.homeLink(LI.catalog.pagesBase, churchId);
-    const nextKey = `${churchId}|${home}`;
+    const codes = styleOutputCodes();
+    const nextKey = `${churchId}|${home}|${codes.join(",")}`;
     if (nextKey === captionKey && box.childElementCount) return;
     const ticket = ++captionBusy;
     captionKey = nextKey;
     const homeQr = await makeQr(home);
+    const items = LI.catalog.buildLinks(LI.catalog.pagesBase, churchId, codes);
+    const painted = [];
+    for (const item of items) {
+      painted.push({
+        ...item,
+        listenQr: await makeQr(item.listen),
+      });
+    }
     if (ticket !== captionBusy) return;
     box.innerHTML = "";
-    // 자막은 메인 「자막링크」만 유지합니다. 언어별 listen은 넣지 않습니다.
-    box.append(paintCaptionCard("자막링크", home, homeQr, "자막링크-QR.png", captionNote));
+    // 맨 위는 앱 없이 언어 고르기 입장, 아래는 언어별 listen 바로보기입니다.
+    box.append(paintCaptionCard("앱 없이 입장", home, homeQr, "자막링크-QR.png", captionNote));
+    painted.forEach((item) => {
+      const label = `${item.flag || ""} ${item.name || item.code} 바로보기`.trim();
+      box.append(paintCaptionCard(label, item.listen, item.listenQr, `자막-${item.code}-QR.png`, captionNote));
+    });
   }
 
   async function refreshOverlays() {
@@ -827,6 +894,22 @@
     }) || null;
   }
 
+  function glossaryMsg(text) {
+    const el = document.getElementById("churchGlossaryMsg");
+    if (el) el.textContent = String(text || "");
+  }
+
+  async function loadChurchGlossary() {
+    const box = document.getElementById("churchGlossary");
+    if (!box || !churchId) return "";
+    const raw = await dbGet(`churches/${churchId}/glossary`);
+    const text = typeof raw === "string" && raw.trim()
+      ? raw
+      : LI.catalog.defaultGlossary(placeName || "");
+    if (fieldIdle("churchGlossary")) box.value = text;
+    return text;
+  }
+
   async function refreshPreachers() {
     if (!churchId) {
       preacherCache = [];
@@ -888,10 +971,10 @@
     const mode = normalizeSessionKind(kind);
     if (slots) slots.setAttribute("data-mode", mode);
     if (!hint) return;
-    if (mode === "강연") hint.textContent = "강연 모드: 강연자료를 올리면 순서·제목을 뽑아 교정에 씁니다.";
-    else if (mode === "예배") hint.textContent = "예배 모드: 주보·성경·찬송·공동기도문을 올리면 기초 자료로 참고합니다.";
-    else if (mode === "회의") hint.textContent = "회의 모드: 회의자료를 올리면 안건·순서를 참고합니다.";
-    else hint.textContent = "모드를 고르면 올릴 자료 칸이 바뀝니다. 사진·이미지로 올리면 방송실에서 분석해 교정에 씁니다.";
+    if (mode === "강연") hint.textContent = "강연 모드: 강연자료를 올리면 순서·제목·고유명을 뽑아 교정에 씁니다.";
+    else if (mode === "예배") hint.textContent = "예배 모드: 주보·성경·찬송·공동기도문을 올리면 고유명·용어를 교정에 반영합니다.";
+    else if (mode === "회의") hint.textContent = "회의 모드: 회의자료를 올리면 안건·순서·고유명을 교정에 참고합니다.";
+    else hint.textContent = "모드를 고르면 올릴 자료 칸이 바뀝니다. 사진·이미지로 올리면 방송실에서 분석해 고유명·용어를 교정에 씁니다.";
   }
 
   function appendMaterialLog(name) {
@@ -1229,11 +1312,15 @@
     fontKey = "";
     paintLanguages();
     paintStartButton(false, []);
+    paintAudienceCount(null);
     watchStatus();
+    watchAudience();
     ensureToken().then(async () => {
       await loadStyle();
       const value = await dbGet(`churches/${churchId}/room/status`);
       showStatus(LI.roomSync.publicStatus(value));
+      const audience = await dbGet(`churches/${churchId}/live/audience`);
+      paintAudienceCount(audience);
     }).catch((err) => {
       notice.textContent = personText(err);
     });
@@ -1325,12 +1412,15 @@
     }
     await requireChurch();
     await refreshPreachers().catch(() => {});
+    await loadChurchGlossary().catch(() => {});
     openDesk(session.email);
   }
 
   async function signOut() {
     if (stopWatch) stopWatch();
     stopWatch = null;
+    if (stopAudience) stopAudience();
+    stopAudience = null;
     idToken = "";
     tokenExpiresAt = 0;
     churchId = "";
@@ -1346,6 +1436,8 @@
     document.getElementById("opsBar").hidden = true;
     document.getElementById("placeLine").textContent = "계정";
     document.getElementById("accountLine").textContent = "";
+    const audienceLine = document.getElementById("audienceCountLine");
+    if (audienceLine) audienceLine.textContent = "웹 청중: 집계 중…";
   }
 
   document.getElementById("signIn").addEventListener("click", async () => {
@@ -1626,6 +1718,41 @@
   paintRoleLabel("");
   paintMaterialMode("");
   paintPhoneCount(0);
+
+  document.getElementById("saveChurchGlossary").addEventListener("click", async () => {
+    try {
+      await ensureToken();
+      if (!churchId) throw new Error("계정을 먼저 열어 주세요.");
+      const box = document.getElementById("churchGlossary");
+      const text = String(box && box.value || "").trim();
+      if (!text) {
+        glossaryMsg("용어집이 비어 있습니다. 한 줄 이상 적어 주세요.");
+        return;
+      }
+      if (text.length > 12000) {
+        glossaryMsg("용어집이 너무 깁니다. 12,000자 이하로 줄여 주세요.");
+        return;
+      }
+      await dbPut(`churches/${churchId}/glossary`, text);
+      glossaryMsg("계정 용어집을 저장했습니다. 다음 방송 교정에 반영됩니다.");
+    } catch (err) {
+      glossaryMsg(personText(err));
+    }
+  });
+
+  document.getElementById("resetChurchGlossary").addEventListener("click", async () => {
+    try {
+      await ensureToken();
+      if (!churchId) throw new Error("계정을 먼저 열어 주세요.");
+      const text = LI.catalog.defaultGlossary(placeName || "");
+      const box = document.getElementById("churchGlossary");
+      if (box) box.value = text;
+      await dbPut(`churches/${churchId}/glossary`, text);
+      glossaryMsg("기본 예배 용어집으로 되돌렸습니다.");
+    } catch (err) {
+      glossaryMsg(personText(err));
+    }
+  });
 
   document.querySelectorAll("#materialSlots input[type='file'][data-material]").forEach((input) => {
     input.addEventListener("change", async (event) => {

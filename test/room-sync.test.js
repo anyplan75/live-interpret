@@ -173,6 +173,7 @@ test("the broadcast window is hardware only and the settings window owns start",
   assert.match(roomHtml, /id="captionLinks"/);
   assert.match(roomHtml, /id="overlayLinks"/);
   assert.match(roomHtml, /자막링크/);
+  assert.match(roomHtml, /앱 없이/);
   assert.match(roomHtml, /OBS 오버레이/);
   assert.doesNotMatch(roomHtml, /성도/);
   assert.match(roomHtml, /연결 번호/);
@@ -181,9 +182,10 @@ test("the broadcast window is hardware only and the settings window owns start",
   assert.match(roomHtml, /id="waitStartHint"/);
   const roomJs = fs.readFileSync(path.join(root, "broadcast/renderer/room.js"), "utf8");
   assert.match(roomJs, /paintOverlays|overlayQr|OBS-\$\{item\.code\}/);
-  assert.match(roomJs, /자막링크/);
+  assert.match(roomJs, /자막링크|앱 없이 입장/);
   assert.match(roomJs, /device\.inputChannels \|\| device\.channels/);
-  assert.doesNotMatch(roomJs, /item\.listen/);
+  assert.match(roomJs, /item\.listen/);
+  assert.match(roomJs, /바로보기/);
   const engineSrc = fs.readFileSync(path.join(root, "broadcast/lib/engine.js"), "utf8");
   assert.match(engineSrc, /this\.ensureDeviceSlots\(\);\s*if \(picked\.switched\)/s);
   const syncSrc = fs.readFileSync(path.join(root, "docs/js/room-sync.js"), "utf8");
