@@ -221,10 +221,49 @@ LI.viewer = (() => {
     return { stop };
   }
 
+  // 브라우저 speechSynthesis로 확정 자막만 읽습니다. 앱 설치 없이 듣기에 씁니다.
+  function createLineSpeaker() {
+    let lastKey = "";
+    let enabled = false;
+    function setEnabled(on) {
+      enabled = !!on;
+      if (!enabled && window.speechSynthesis) window.speechSynthesis.cancel();
+      if (!enabled) lastKey = "";
+      return enabled;
+    }
+    function speak(lines, langCode) {
+      if (!enabled || !window.speechSynthesis) return false;
+      const finals = (Array.isArray(lines) ? lines : []).filter((row) => row && row.isFinal !== false && String(row.text || "").trim());
+      const last = finals[finals.length - 1];
+      if (!last) return false;
+      const body = String(last.text || "").replace(/^\s*[^:]{1,40}:\s*/, "").trim();
+      if (!body) return false;
+      const key = `${langCode || ""}|${last.id || ""}|${body}`;
+      if (key === lastKey) return false;
+      lastKey = key;
+      const utter = new SpeechSynthesisUtterance(body);
+      utter.lang = LI.catalog.speechLocale(langCode);
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utter);
+      return true;
+    }
+    function stop() {
+      setEnabled(false);
+    }
+    return {
+      setEnabled,
+      isEnabled: () => enabled,
+      speak,
+      stop,
+      supported: !!(typeof window !== "undefined" && window.speechSynthesis),
+    };
+  }
+
   function startPrompter(opts) {
     const langSelect = opts.langSelect;
     const scriptBox = opts.scriptBox;
     const maxLines = opts.maxLines || 50;
+    const onLines = typeof opts.onLines === "function" ? opts.onLines : null;
     let lastTime = 0;
     let lines = [];
     let currentLang = langSelect.value;
@@ -233,6 +272,7 @@ LI.viewer = (() => {
     function clearScreen(message) {
       lines = [];
       scriptBox.innerHTML = `<p class="waiting">${escapeHtml(message)}</p>`;
+      if (onLines) onLines([], currentLang);
     }
 
     function renderLines() {
@@ -243,6 +283,7 @@ LI.viewer = (() => {
         })
         .join("");
       window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+      if (onLines) onLines(lines.slice(), currentLang);
     }
 
     function ingestLatestForLang(force = false) {
@@ -311,6 +352,7 @@ LI.viewer = (() => {
   return {
     queryLang,
     useSubtitleFont,
+    createLineSpeaker,
     startOverlay,
     startPrompter,
     fillLangSelect,

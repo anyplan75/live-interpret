@@ -56,6 +56,27 @@ test("glossary keeps the worship correction pattern", () => {
   assert.ok(keywords.every((word) => !/[<>\r\n]/.test(word)));
 });
 
+test("browser audience links and speech locales stay ready", () => {
+  assert.equal(catalog.speechLocale("ko"), "ko-KR");
+  assert.equal(catalog.speechLocale("en"), "en-US");
+  assert.equal(catalog.speechLocale("zh-CN"), "zh-CN");
+  const home = catalog.homeLink(catalog.pagesBase, "demo-ab12");
+  assert.match(home, /index\.html\?church=demo-ab12/);
+  const links = catalog.buildLinks(catalog.pagesBase, "demo-ab12", ["en", "ja"]);
+  assert.equal(links.length, 2);
+  assert.match(links[0].listen, /listen\.html\?church=demo-ab12&lang=en/);
+  const index = fs.readFileSync(path.join(__dirname, "..", "docs/index.html"), "utf8");
+  const listen = fs.readFileSync(path.join(__dirname, "..", "docs/listen.html"), "utf8");
+  const viewer = fs.readFileSync(path.join(__dirname, "..", "docs/js/viewer.js"), "utf8");
+  assert.match(index, /앱을 설치하지 않아도/);
+  assert.doesNotMatch(index, /admin\.html/);
+  assert.match(listen, /id="speakToggle"/);
+  assert.match(listen, /앱 설치 없이/);
+  assert.match(listen, /createLineSpeaker/);
+  assert.match(viewer, /createLineSpeaker/);
+  assert.match(viewer, /onLines/);
+});
+
 test("one platform key and church activation", () => {
   const sample = `sk-${"a".repeat(12)}`;
   assert.equal(catalog.platformKeyRel, "platform/openaiKey");

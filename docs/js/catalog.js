@@ -277,6 +277,31 @@
     return spoken;
   }
 
+  // 브라우저 읽기(speechSynthesis)용 말투 코드. 없는 언어는 코드 그대로 씁니다.
+  function speechLocale(code) {
+    const spoken = spokenLanguage(code);
+    const map = {
+      ko: "ko-KR",
+      en: "en-US",
+      "zh-CN": "zh-CN",
+      "zh-TW": "zh-TW",
+      ja: "ja-JP",
+      vi: "vi-VN",
+      th: "th-TH",
+      id: "id-ID",
+      ne: "ne-NP",
+      tl: "fil-PH",
+      km: "km-KH",
+      my: "my-MM",
+      mn: "mn-MN",
+      uz: "uz-UZ",
+      bn: "bn-BD",
+      ru: "ru-RU",
+      si: "si-LK",
+    };
+    return map[spoken] || spoken;
+  }
+
   function spokenSources(spoken) {
     const list = Array.isArray(spoken) ? spoken : [spoken];
     const seen = new Set();
@@ -652,6 +677,7 @@
     langByCode,
     spokenLanguage,
     transcriptionLanguage,
+    speechLocale,
     translationTargets,
     subtitleFonts,
     subtitleFontId,
