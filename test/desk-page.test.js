@@ -89,11 +89,13 @@ test("the web settings page starts a broadcast without picking a device", () => 
   assert.match(client, /showName:\s*showBox\.checked|showName: showBox\.checked/);
   assert.match(page, /id="placeLine"/);
   assert.match(page, /org-services\.js\?v=/);
-  assert.match(page, /desk-client\.js\?v=20261202a/);
-  assert.match(page, /speech-style-ui\.js\?v=20261202a/);
-  assert.match(page, /desk-build 20261202a/);
-  assert.match(page, /qrcode-browser\.js\?v=20261202a/);
+  assert.match(page, /desk-client\.js\?v=20261202b/);
+  assert.match(page, /speech-style-ui\.js\?v=20261202b/);
+  assert.match(page, /desk-build 20261202b/);
+  assert.match(page, /qrcode-browser\.js\?v=20261202b/);
   assert.match(client, /saveChurchGlossary|loadChurchGlossary|churchGlossary/);
+  assert.match(page, /앱 없이 보기/);
+  assert.match(client, /앱 없이 입장|item\.listen/);
   assert.match(page, /자막 입력 우선/);
   assert.match(client, /captionSourcePatch|captionSourceMode/);
   assert.match(page, /id="traitsList"/);

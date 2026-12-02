@@ -440,15 +440,28 @@
     const box = document.getElementById("captionLinks");
     if (!box || !churchId) return;
     const home = LI.catalog.homeLink(LI.catalog.pagesBase, churchId);
-    const nextKey = `${churchId}|${home}`;
+    const codes = styleOutputCodes();
+    const nextKey = `${churchId}|${home}|${codes.join(",")}`;
     if (nextKey === captionKey && box.childElementCount) return;
     const ticket = ++captionBusy;
     captionKey = nextKey;
     const homeQr = await makeQr(home);
+    const items = LI.catalog.buildLinks(LI.catalog.pagesBase, churchId, codes);
+    const painted = [];
+    for (const item of items) {
+      painted.push({
+        ...item,
+        listenQr: await makeQr(item.listen),
+      });
+    }
     if (ticket !== captionBusy) return;
     box.innerHTML = "";
-    // 자막은 메인 「자막링크」만 유지합니다. 언어별 listen은 넣지 않습니다.
-    box.append(paintCaptionCard("자막링크", home, homeQr, "자막링크-QR.png", captionNote));
+    // 맨 위는 앱 없이 언어 고르기 입장, 아래는 언어별 listen 바로보기입니다.
+    box.append(paintCaptionCard("앱 없이 입장", home, homeQr, "자막링크-QR.png", captionNote));
+    painted.forEach((item) => {
+      const label = `${item.flag || ""} ${item.name || item.code} 바로보기`.trim();
+      box.append(paintCaptionCard(label, item.listen, item.listenQr, `자막-${item.code}-QR.png`, captionNote));
+    });
   }
 
   async function refreshOverlays() {
