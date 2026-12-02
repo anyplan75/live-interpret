@@ -88,6 +88,9 @@
     rootPath: "live-interpret",
   };
   const pagesBase = "https://anyplan75.github.io/live-interpret";
+  // 휴대폰 입력(말하는 쪽)과 웹 자막 청중은 한도가 다릅니다. 웹 청중은 요금에 넣지 않습니다.
+  const MAX_PHONE_INPUTS = 8;
+  const MAX_WEB_AUDIENCE = 3000;
 
   // 말이 멈춘 뒤 교정으로 넘기는 침묵 기준(밀리초).
   // soft는 문장이 어느 정도 끝난 뒤, hard는 조사 꼬리처럼 애매해도 강제.
@@ -684,6 +687,8 @@
     subtitleFont,
     firebase,
     pagesBase,
+    MAX_PHONE_INPUTS,
+    MAX_WEB_AUDIENCE,
     timing,
     defaultModel,
     models,

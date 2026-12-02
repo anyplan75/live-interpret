@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0c1118">
   <title>나의 통역</title>
-  <link rel="stylesheet" href="css/listen.css?v=20261202b">
+  <link rel="stylesheet" href="css/listen.css?v=20261202c">
 </head>
 <body>
   <div id="header">
@@ -25,19 +25,22 @@
   <div id="scriptBox"><p class="waiting">자막을 준비하고 있습니다.</p></div>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-  <script src="js/languages.js?v=20261202b"></script>
-  <script src="js/runtime-env.js?v=20261202b"></script>
-  <script src="js/catalog.js?v=20261202b"></script>
-  <script src="js/db.js?v=20261202b"></script>
-  <script src="js/speaker-lines.js?v=20261202b"></script>
-  <script src="js/viewer.js?v=20261202b"></script>
+  <script src="js/languages.js?v=20261202c"></script>
+  <script src="js/runtime-env.js?v=20261202c"></script>
+  <script src="js/catalog.js?v=20261202c"></script>
+  <script src="js/db.js?v=20261202c"></script>
+  <script src="js/speaker-lines.js?v=20261202c"></script>
+  <script src="js/viewer.js?v=20261202c"></script>
+  <script src="js/audience.js?v=20261202c"></script>
   <script>
     const churchId = LI.catalog.churchIdFromQuery(location.search);
     const select = document.getElementById("langSelect");
     const scriptBox = document.getElementById("scriptBox");
     const speakBtn = document.getElementById("speakToggle");
+    const entryNote = document.getElementById("entryNote");
     const root = document.documentElement;
     let latestSettings = null;
+    let presence = null;
     const speaker = LI.viewer.createLineSpeaker();
     const MIN_FONT = 16;
     const MAX_FONT = 44;
@@ -46,6 +49,10 @@
       wordBreak: "keep-all", fontWeight: 650,
       fontFamily: '"Pretendard", "Noto Sans KR", sans-serif',
     };
+
+    function hearKey() {
+      return churchId ? `live_interpret_hear_${churchId}` : "live_interpret_hear";
+    }
 
     function paintSpeakButton() {
       const on = speaker.isEnabled();
@@ -57,12 +64,15 @@
     if (!speaker.supported) {
       speakBtn.disabled = true;
       speakBtn.title = "이 브라우저는 소리 읽기를 지원하지 않습니다.";
-      document.getElementById("entryNote").textContent = "앱 설치 없이 브라우저로 자막을 봅니다.";
+      entryNote.textContent = "앱 설치 없이 브라우저로 자막을 봅니다.";
     }
 
     speakBtn.addEventListener("click", () => {
       if (!speaker.supported) return;
-      speaker.setEnabled(!speaker.isEnabled());
+      const next = !speaker.isEnabled();
+      speaker.setEnabled(next);
+      try { localStorage.setItem(hearKey(), next ? "1" : "0"); } catch (_) { /* 저장 실패는 무시 */ }
+      if (presence) presence.setHear(next);
       paintSpeakButton();
     });
     paintSpeakButton();
@@ -73,6 +83,12 @@
       const storageKey = `live_interpret_listen_${churchId}`;
       const saved = localStorage.getItem(storageKey);
       const initial = new URLSearchParams(location.search).get("lang") || saved || "en";
+      try {
+        if (localStorage.getItem(hearKey()) === "1" && speaker.supported) {
+          speaker.setEnabled(true);
+          paintSpeakButton();
+        }
+      } catch (_) { /* 저장소 읽기 실패는 무시 */ }
 
       function fontKey(code) { return `${storageKey}_font_${code}`; }
       function getDelta(code) {
@@ -103,6 +119,7 @@
         url.searchParams.set("lang", code);
         history.replaceState(null, "", url);
         applyReadability(code);
+        if (presence) presence.setLang(code);
       }
       function rebuild(allowed, preferred) {
         const before = select.value;
@@ -144,13 +161,28 @@
           prompter.stop();
           prompter = null;
         }
+        if (presence) {
+          presence.stop();
+          presence = null;
+        }
         speaker.stop();
         paintSpeakButton();
         scriptBox.innerHTML = '<p class="waiting">지금은 통역을 사용하지 않습니다.</p>';
       }
-      function ensureLive() {
+      async function ensureLive() {
         if (prompter) return;
         scriptBox.innerHTML = '<p class="waiting">자막을 준비하고 있습니다.</p>';
+        if (!presence) {
+          presence = LI.audience.startPresence({
+            lang: select.value || initial,
+            hear: speaker.isEnabled(),
+            onBlocked: (count) => {
+              scriptBox.innerHTML = `<p class="waiting">지금 웹 청중이 가득합니다(${count}/${LI.audience.MAX_WEB_AUDIENCE}).<br>잠시 뒤 다시 열어 주세요. 휴대폰 입력 8대와는 별개입니다.</p>`;
+            },
+          });
+          await presence.ready;
+        }
+        if (presence && presence.isBlocked()) return;
         prompter = LI.viewer.startPrompter({
           langSelect: select,
           scriptBox,
@@ -177,7 +209,7 @@
           document.title = `${name} 나의 통역`;
         }
         LI.db.onValue(`churches/${churchId}/active`, (value) => {
-          if (LI.catalog.churchIsActive(value)) ensureLive();
+          if (LI.catalog.churchIsActive(value)) ensureLive().catch(() => {});
           else showInactive();
         });
       });
