@@ -208,6 +208,60 @@
     return churchId;
   }
 
+  function paintAudienceCount(raw) {
+    const el = document.getElementById("audienceCountLine");
+    if (!el || !LI.audience) return;
+    const n = LI.audience.countActive(raw);
+    el.textContent = `웹 청중: ${n}명 (최대 ${LI.catalog.MAX_WEB_AUDIENCE}명 · 휴대폰 입력 ${LI.catalog.MAX_PHONE_INPUTS}대와 별개 · 요금 없음)`;
+  }
+
+  let stopAudience = null;
+
+  function watchAudience() {
+    if (stopAudience) stopAudience();
+    let stopped = false;
+    let source = null;
+    let current = null;
+    let timer = null;
+    const open = async () => {
+      if (stopped || !churchId) return;
+      try { await ensureToken(); } catch (_) {
+        timer = setTimeout(open, 2000);
+        return;
+      }
+      source = new EventSource(authed(dbUrl(`churches/${churchId}/live/audience`)));
+      const onEvent = (event) => {
+        let payload = null;
+        try { payload = JSON.parse(event.data); } catch (err) { return; }
+        // put의 data는 { path, data }, patch도 합쳐 전체를 다시 읽기보다 누적합니다.
+        if (event.type === "put") {
+          if (payload && payload.path === "/") current = payload.data || null;
+          else if (payload && typeof payload.path === "string" && payload.path.startsWith("/")) {
+            const id = payload.path.slice(1).split("/")[0];
+            if (!current || typeof current !== "object") current = {};
+            if (payload.data == null) delete current[id];
+            else current[id] = payload.data;
+          }
+        } else if (event.type === "patch" && payload && payload.path === "/" && payload.data) {
+          current = { ...(current || {}), ...payload.data };
+        }
+        paintAudienceCount(current);
+      };
+      source.addEventListener("put", onEvent);
+      source.addEventListener("patch", onEvent);
+      source.onerror = () => {
+        try { source.close(); } catch (err) { /* 끊긴 줄은 다시 엽니다 */ }
+        if (!stopped) timer = setTimeout(open, 2000);
+      };
+    };
+    open();
+    stopAudience = () => {
+      stopped = true;
+      clearTimeout(timer);
+      if (source) source.close();
+    };
+  }
+
   function watchStatus() {
     if (stopWatch) stopWatch();
     let stopped = false;
@@ -1258,11 +1312,15 @@
     fontKey = "";
     paintLanguages();
     paintStartButton(false, []);
+    paintAudienceCount(null);
     watchStatus();
+    watchAudience();
     ensureToken().then(async () => {
       await loadStyle();
       const value = await dbGet(`churches/${churchId}/room/status`);
       showStatus(LI.roomSync.publicStatus(value));
+      const audience = await dbGet(`churches/${churchId}/live/audience`);
+      paintAudienceCount(audience);
     }).catch((err) => {
       notice.textContent = personText(err);
     });
@@ -1361,6 +1419,8 @@
   async function signOut() {
     if (stopWatch) stopWatch();
     stopWatch = null;
+    if (stopAudience) stopAudience();
+    stopAudience = null;
     idToken = "";
     tokenExpiresAt = 0;
     churchId = "";
@@ -1376,6 +1436,8 @@
     document.getElementById("opsBar").hidden = true;
     document.getElementById("placeLine").textContent = "계정";
     document.getElementById("accountLine").textContent = "";
+    const audienceLine = document.getElementById("audienceCountLine");
+    if (audienceLine) audienceLine.textContent = "웹 청중: 집계 중…";
   }
 
   document.getElementById("signIn").addEventListener("click", async () => {

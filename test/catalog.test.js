@@ -60,6 +60,8 @@ test("browser audience links and speech locales stay ready", () => {
   assert.equal(catalog.speechLocale("ko"), "ko-KR");
   assert.equal(catalog.speechLocale("en"), "en-US");
   assert.equal(catalog.speechLocale("zh-CN"), "zh-CN");
+  assert.equal(catalog.MAX_PHONE_INPUTS, 8);
+  assert.equal(catalog.MAX_WEB_AUDIENCE, 3000);
   const home = catalog.homeLink(catalog.pagesBase, "demo-ab12");
   assert.match(home, /index\.html\?church=demo-ab12/);
   const links = catalog.buildLinks(catalog.pagesBase, "demo-ab12", ["en", "ja"]);
@@ -69,12 +71,15 @@ test("browser audience links and speech locales stay ready", () => {
   const listen = fs.readFileSync(path.join(__dirname, "..", "docs/listen.html"), "utf8");
   const viewer = fs.readFileSync(path.join(__dirname, "..", "docs/js/viewer.js"), "utf8");
   assert.match(index, /앱을 설치하지 않아도/);
+  assert.match(index, /웹 청중/);
   assert.doesNotMatch(index, /admin\.html/);
   assert.match(listen, /id="speakToggle"/);
   assert.match(listen, /앱 설치 없이/);
   assert.match(listen, /createLineSpeaker/);
+  assert.match(listen, /audience\.js/);
   assert.match(viewer, /createLineSpeaker/);
   assert.match(viewer, /onLines/);
+  assert.match(viewer, /pickVoice|startKeepAlive/);
 });
 
 test("one platform key and church activation", () => {
