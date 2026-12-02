@@ -119,10 +119,15 @@ function stageSummary(churchId) {
   try {
     const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
     if (!manifest || typeof manifest.path !== "string" || !fs.existsSync(manifest.path)) return null;
+    const extracted = bulletinLib.readStagedExtraction(dir);
+    const materialKind = bulletinLib.normalizeMaterialKind(
+      (extracted && extracted.materialKind) || manifest.materialKind || "진행자료"
+    );
     return {
       path: manifest.path,
       fileName: manifest.fileName || path.basename(manifest.path),
-      extracted: bulletinLib.readStagedExtraction(dir),
+      materialKind,
+      extracted,
     };
   } catch (_) {
     return null;
@@ -133,13 +138,19 @@ function bulletinStatusLabel(churchId) {
   const staged = stageSummary(churchId);
   if (!staged) return "아직 올린 진행자료가 없습니다.";
   const extracted = staged.extracted;
-  if (!extracted) return `${staged.fileName} 사진을 저장했습니다.`;
+  if (!extracted) return `${staged.materialKind || staged.fileName} 사진을 저장했습니다.`;
   const bits = [];
+  if (staged.materialKind) bits.push(staged.materialKind);
   if (Array.isArray(extracted.songTitles) && extracted.songTitles.length) {
     bits.push(extracted.songTitles.slice(0, 3).join(", "));
   }
   if (extracted.preacherName) bits.push(extracted.preacherName);
   if (extracted.scripture) bits.push(extracted.scripture);
+  const nouns = []
+    .concat(extracted.properNouns || [])
+    .concat(extracted.terms || [])
+    .filter(Boolean);
+  if (nouns.length) bits.push(`고유명·용어 ${nouns.length}개`);
   return bits.length ? `${staged.fileName}: ${bits.join(" · ")}`.slice(0, 120) : `${staged.fileName} 분석을 마쳤습니다.`;
 }
 
@@ -720,6 +731,7 @@ function registerIpc() {
     fs.mkdirSync(dir, { recursive: true });
     const incoming = path.join(dir, "incoming.jpg");
     fs.writeFileSync(incoming, Buffer.from(action.image, "base64"));
+    const materialKind = bulletinLib.normalizeMaterialKind(action && action.name);
     let stored = null;
     try {
       stored = bulletinLib.stageBulletin(dir, incoming);
@@ -732,10 +744,11 @@ function registerIpc() {
     fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify({
       path: stored.absolutePath,
       fileName: stored.fileName,
+      materialKind,
     }));
     const key = await cachePlatformKey();
     if (!key) {
-      note("진행자료 사진을 저장했습니다. 이 컴퓨터에 번역 키가 없어 분석은 나중에 합니다.");
+      note(`${materialKind} 사진을 저장했습니다. 이 컴퓨터에 번역 키가 없어 분석은 나중에 합니다.`);
       return;
     }
     try {
@@ -743,11 +756,15 @@ function registerIpc() {
         apiKey: key,
         model: church.model,
         imagePath: stored.absolutePath,
+        materialKind,
       });
       bulletinLib.writeExtractionFile(dir, stored.fileName, extracted);
-      note("진행자료 분석을 마쳤습니다.");
+      const nounCount = (extracted.properNouns || []).length + (extracted.terms || []).length;
+      note(nounCount
+        ? `${materialKind} 분석을 마쳤습니다. 고유명·용어 ${nounCount}개를 교정에 반영합니다.`
+        : `${materialKind} 분석을 마쳤습니다.`);
     } catch (_) {
-      note("진행자료 사진은 저장했습니다. 분석은 다시 시도해 주세요.");
+      note(`${materialKind} 사진은 저장했습니다. 분석은 다시 시도해 주세요.`);
     }
   }
 
@@ -1365,6 +1382,7 @@ function registerIpc() {
       channels: engine.publicChannels(),
       bulletinPath: staged ? staged.path : "",
       bulletinExtracted: staged ? staged.extracted : null,
+      bulletinMaterialKind: staged ? staged.materialKind : "",
     });
     if (started && started.already) {
       if (phoneJoin) send({ type: "phone-join", info: phoneJoin.info() });

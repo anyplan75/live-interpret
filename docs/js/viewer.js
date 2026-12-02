@@ -339,10 +339,112 @@ LI.viewer = (() => {
     return { stop };
   }
 
+  // 브라우저 speechSynthesis로 확정 자막만 읽습니다. 앱 설치 없이 듣기에 씁니다.
+  // 서버 OpenAI TTS는 Cloud Function+비밀이 필요해서, 여기는 기기 읽기를 안정화합니다.
+  function createLineSpeaker() {
+    let lastKey = "";
+    let enabled = false;
+    let keepAlive = null;
+    let currentLang = "en";
+    const supported = !!(typeof window !== "undefined" && window.speechSynthesis);
+
+    function clearKeepAlive() {
+      if (keepAlive) {
+        clearInterval(keepAlive);
+        keepAlive = null;
+      }
+    }
+
+    function startKeepAlive() {
+      // 일부 브라우저는 긴 읽기를 중간에 멈춥니다. 짧게 멈췄다 이어 재생해 끊김을 줄입니다.
+      clearKeepAlive();
+      if (!supported) return;
+      keepAlive = setInterval(() => {
+        if (!enabled || !window.speechSynthesis.speaking) return;
+        try {
+          window.speechSynthesis.pause();
+          window.speechSynthesis.resume();
+        } catch (_) { /* 이어 읽기 실패는 무시 */ }
+      }, 12000);
+    }
+
+    function pickVoice(locale) {
+      if (!supported) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      if (!voices.length) return null;
+      const want = String(locale || "").toLowerCase();
+      const prefix = want.split("-")[0];
+      return voices.find((v) => String(v.lang || "").toLowerCase() === want)
+        || voices.find((v) => String(v.lang || "").toLowerCase().startsWith(`${prefix}-`))
+        || voices.find((v) => String(v.lang || "").toLowerCase().startsWith(prefix))
+        || null;
+    }
+
+    function cancel() {
+      if (!supported) return;
+      try { window.speechSynthesis.cancel(); } catch (_) { /* 취소 실패는 무시 */ }
+    }
+
+    function setEnabled(on) {
+      enabled = !!on;
+      if (!enabled) {
+        cancel();
+        clearKeepAlive();
+        lastKey = "";
+      } else {
+        startKeepAlive();
+      }
+      return enabled;
+    }
+
+    function speak(lines, langCode) {
+      if (!enabled || !supported) return false;
+      currentLang = langCode || currentLang;
+      const finals = (Array.isArray(lines) ? lines : []).filter((row) => row && row.isFinal !== false && String(row.text || "").trim());
+      const last = finals[finals.length - 1];
+      if (!last) return false;
+      const body = String(last.text || "").replace(/^\s*[^:]{1,40}:\s*/, "").trim();
+      if (!body) return false;
+      const key = `${currentLang}|${last.id || ""}|${body}`;
+      if (key === lastKey) return false;
+      lastKey = key;
+      const locale = LI.catalog.speechLocale(currentLang);
+      const utter = new SpeechSynthesisUtterance(body);
+      utter.lang = locale;
+      utter.rate = 1;
+      utter.pitch = 1;
+      const voice = pickVoice(locale);
+      if (voice) utter.voice = voice;
+      cancel();
+      window.speechSynthesis.speak(utter);
+      return true;
+    }
+
+    function stop() {
+      setEnabled(false);
+    }
+
+    if (supported && typeof window.speechSynthesis.addEventListener === "function") {
+      window.speechSynthesis.addEventListener("voiceschanged", () => {
+        /* 목소리 목록이 늦게 채워져도 다음 읽기부터 고릅니다 */
+      });
+    }
+
+    return {
+      setEnabled,
+      isEnabled: () => enabled,
+      speak,
+      stop,
+      supported,
+      engine: "browser",
+    };
+  }
+
   function startPrompter(opts) {
     const langSelect = opts.langSelect;
     const scriptBox = opts.scriptBox;
     const maxLines = opts.maxLines || 50;
+    const onLines = typeof opts.onLines === "function" ? opts.onLines : null;
     let lastTime = 0;
     let lines = [];
     let currentLang = langSelect.value;
@@ -351,6 +453,7 @@ LI.viewer = (() => {
     function clearScreen(message) {
       lines = [];
       scriptBox.innerHTML = `<p class="waiting">${escapeHtml(message)}</p>`;
+      if (onLines) onLines([], currentLang);
     }
 
     function renderLines() {
@@ -361,6 +464,7 @@ LI.viewer = (() => {
         })
         .join("");
       window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+      if (onLines) onLines(lines.slice(), currentLang);
     }
 
     function ingestLatestForLang(force = false) {
@@ -430,6 +534,7 @@ LI.viewer = (() => {
     queryLang,
     queryLowerThird,
     useSubtitleFont,
+    createLineSpeaker,
     startOverlay,
     startLowerThird,
     startPrompter,

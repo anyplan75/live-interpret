@@ -12,7 +12,9 @@
   const PHONE_KEY = /^p:[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
   // 마이크 칸은 선택한 장치의 실제 채널 수까지 씁니다. 64채널 오디오 인터페이스까지 허용합니다.
   const MAX_MIC_CHANNELS = 64;
-  const MAX_INPUTS = MAX_MIC_CHANNELS + 8;
+  // 휴대폰 입력(말하는 쪽) 최대 8대. 웹 자막 청중 한도(MAX_WEB_AUDIENCE)와 다릅니다.
+  const MAX_PHONE_INPUTS = 8;
+  const MAX_INPUTS = MAX_MIC_CHANNELS + MAX_PHONE_INPUTS;
   const MIC_KEY = /^c:(\d+)$/;
   const LANG = /^[a-z]{2,3}(?:-[A-Za-z]{2})?$/;
 
@@ -47,7 +49,7 @@
   function cleanCount(value) {
     const count = Math.round(Number(value));
     if (!Number.isFinite(count) || count < 0) return 0;
-    return Math.min(8, count);
+    return Math.min(MAX_PHONE_INPUTS, count);
   }
 
   function cleanNote(value, max) {

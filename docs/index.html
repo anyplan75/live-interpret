@@ -5,31 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>실시간 통역시스템</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
-  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/main.css?v=20261202c">
 </head>
 <body>
   <div class="container">
     <header class="brand">
       <div class="church" id="churchName">실시간 통역시스템</div>
-      <div class="sub" id="churchSub">오늘 송출 중인 언어를 고르면 자막이 열립니다.</div>
+      <div class="sub" id="churchSub">앱을 설치하지 않아도 됩니다. 언어를 고르면 브라우저에서 자막이 열립니다. 웹 청중은 휴대폰 입력 8대와 별개입니다.</div>
     </header>
     <section class="card" id="missing" hidden>
       <h2>링크가 필요합니다</h2>
-      <p class="hint">관리자가 보낸 주소로 열어야 합니다.</p>
+      <p class="hint">진행자가 보낸 QR·주소로 열어야 합니다. 앱 설치는 필요 없습니다.</p>
     </section>
     <section class="card" id="langsCard">
       <h2>나의 통역</h2>
+      <p class="hint" id="entryHint">앱 설치 없이 바로 들어옵니다. 다음 화면에서 자막을 보고, 원하면 소리로 들을 수 있습니다. 웹 청중은 최대 3,000명까지이며 요금에 넣지 않습니다.</p>
       <div class="lang-grid" id="langGrid"></div>
     </section>
-    <p class="hint"><a href="admin.html">관리</a></p>
   </div>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-  <script src="js/languages.js"></script>
-  <script src="js/runtime-env.js"></script>
-  <script src="js/catalog.js"></script>
-  <script src="js/db.js"></script>
-  <script src="js/viewer.js"></script>
+  <script src="js/languages.js?v=20261202c"></script>
+  <script src="js/runtime-env.js?v=20261202c"></script>
+  <script src="js/catalog.js?v=20261202c"></script>
+  <script src="js/db.js?v=20261202c"></script>
+  <script src="js/viewer.js?v=20261202c"></script>
   <script>
     const churchId = LI.catalog.churchIdFromQuery(location.search);
     const grid = document.getElementById("langGrid");
@@ -70,7 +70,7 @@
           const active = LI.catalog.churchIsActive(value);
           langsCard.hidden = !active;
           document.getElementById("churchSub").textContent = active
-            ? "오늘 송출 중인 언어를 고르면 자막이 열립니다."
+            ? "앱을 설치하지 않아도 됩니다. 언어를 고르면 브라우저에서 자막이 열립니다. 웹 청중은 휴대폰 입력 8대와 별개입니다."
             : "지금은 통역을 사용하지 않습니다.";
           if (!active) {
             stopSettings();

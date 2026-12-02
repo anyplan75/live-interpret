@@ -37,8 +37,17 @@ html, body {
   border-bottom: 1px solid var(--line);
 }
 
-.church { text-align: center; font-weight: 800; margin-bottom: 10px; }
-.controls { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.church { text-align: center; font-weight: 800; margin-bottom: 6px; }
+.entry-note {
+  margin: 0 0 10px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.4;
+  font-weight: 600;
+}
+.controls { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+.control-actions { display: flex; gap: 6px; align-items: center; }
 select, .size-btn {
   border-radius: 12px;
   border: 1px solid var(--line);
@@ -47,10 +56,15 @@ select, .size-btn {
   font-weight: 700;
 }
 select { width: 100%; padding: 12px 14px; font-size: 16px; }
-.size-btn { width: 44px; height: 44px; font-size: 1.05rem; }
+.size-btn { min-width: 44px; height: 44px; padding: 0 10px; font-size: 1.05rem; }
+.size-btn.on {
+  background: #1f8f6a;
+  border-color: #1f8f6a;
+}
+.size-btn:disabled { opacity: 0.45; }
 
 #scriptBox {
-  margin-top: calc(118px + var(--safe-top));
+  margin-top: calc(148px + var(--safe-top));
   padding: 8px 16px calc(36px + var(--safe-bottom));
   font-size: var(--font-size);
   line-height: var(--line-height);

@@ -124,12 +124,17 @@ function paintCaptions(info) {
   if (!info || !info.home) {
     const empty = document.createElement("p");
     empty.className = "hint";
-    empty.textContent = "로그인하면 자막링크와 QR이 나옵니다.";
+    empty.textContent = "로그인하면 앱 없이 보는 자막링크와 QR이 나옵니다.";
     captions.append(empty);
     return;
   }
-  // 자막은 메인 「자막링크」만 유지합니다. 언어별 listen은 넣지 않습니다.
-  captions.append(paintCaptionBlock("자막링크", info.home, info.homeQr, "자막링크-QR.png", captionNote));
+  // 맨 위는 앱 없이 언어 고르기 입장, 아래는 언어별 listen 바로보기입니다.
+  captions.append(paintCaptionBlock("앱 없이 입장", info.home, info.homeQr, "자막링크-QR.png", captionNote));
+  ((info && info.items) || []).forEach((item) => {
+    if (!item || !item.listen) return;
+    const label = `${item.flag || ""} ${item.name || item.code} 바로보기`.trim();
+    captions.append(paintCaptionBlock(label, item.listen, item.listenQr, `자막-${item.code}-QR.png`, captionNote));
+  });
 }
 
 function paintOverlays(info) {
@@ -155,6 +160,7 @@ async function refreshCaptions(targets, spoken) {
     const info = await window.broadcast.links(targets, spoken);
     const nextKey = JSON.stringify({
       home: info && info.home,
+      listens: ((info && info.items) || []).map((item) => item.listen),
       overlays: ((info && info.items) || []).map((item) => item.overlay),
     });
     if (

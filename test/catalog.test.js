@@ -56,6 +56,32 @@ test("glossary keeps the worship correction pattern", () => {
   assert.ok(keywords.every((word) => !/[<>\r\n]/.test(word)));
 });
 
+test("browser audience links and speech locales stay ready", () => {
+  assert.equal(catalog.speechLocale("ko"), "ko-KR");
+  assert.equal(catalog.speechLocale("en"), "en-US");
+  assert.equal(catalog.speechLocale("zh-CN"), "zh-CN");
+  assert.equal(catalog.MAX_PHONE_INPUTS, 8);
+  assert.equal(catalog.MAX_WEB_AUDIENCE, 3000);
+  const home = catalog.homeLink(catalog.pagesBase, "demo-ab12");
+  assert.match(home, /index\.html\?church=demo-ab12/);
+  const links = catalog.buildLinks(catalog.pagesBase, "demo-ab12", ["en", "ja"]);
+  assert.equal(links.length, 2);
+  assert.match(links[0].listen, /listen\.html\?church=demo-ab12&lang=en/);
+  const index = fs.readFileSync(path.join(__dirname, "..", "docs/index.html"), "utf8");
+  const listen = fs.readFileSync(path.join(__dirname, "..", "docs/listen.html"), "utf8");
+  const viewer = fs.readFileSync(path.join(__dirname, "..", "docs/js/viewer.js"), "utf8");
+  assert.match(index, /앱을 설치하지 않아도/);
+  assert.match(index, /웹 청중/);
+  assert.doesNotMatch(index, /admin\.html/);
+  assert.match(listen, /id="speakToggle"/);
+  assert.match(listen, /앱 설치 없이/);
+  assert.match(listen, /createLineSpeaker/);
+  assert.match(listen, /audience\.js/);
+  assert.match(viewer, /createLineSpeaker/);
+  assert.match(viewer, /onLines/);
+  assert.match(viewer, /pickVoice|startKeepAlive/);
+});
+
 test("one platform key and church activation", () => {
   const sample = `sk-${"a".repeat(12)}`;
   assert.equal(catalog.platformKeyRel, "platform/openaiKey");
@@ -168,7 +194,8 @@ test("owner and church logins split the controls", () => {
   assert.match(church.sessions.$folder.bulletin[".write"], /account\/uid/);
   assert.match(church.live.settings[".write"], /account\/uid/);
   assert.match(church.glossary[".write"], /admin\/uid/);
-  assert.doesNotMatch(church.glossary[".write"], /account\/uid/);
+  assert.match(church.glossary[".write"], /account\/uid/);
+  assert.match(church.glossary[".validate"], /12000/);
   assert.match(church.model[".write"], /admin\/uid/);
   assert.doesNotMatch(church.model[".write"], /account\/uid/);
   assert.match(church.active[".write"], /admin\/uid/);
@@ -222,11 +249,38 @@ test("firebase paths stay under live-interpret", () => {
   assert.equal(catalog.isModelId("gpt-4o-mini"), true);
   assert.equal(catalog.isModelId("other"), false);
   const context = catalog.sessionContextText({
-    bulletin: { hymnNumbers: ["123"], songTitles: ["만복의 근원 하나님"], scripture: "요한복음 3:16", sermonTitle: "사랑", preacherName: "김목사" },
+    bulletin: {
+      hymnNumbers: ["123"],
+      songTitles: ["만복의 근원 하나님"],
+      scripture: "요한복음 3:16",
+      sermonTitle: "사랑",
+      preacherName: "김목사",
+      materialKind: "주보",
+      properNouns: ["서귀포제일교회"],
+      terms: ["항존직"],
+    },
     preacher: { name: "김목사", traits: "천천히", corrections: "수여 → 수요", terms: "이른비" },
   });
   assert.match(context, /만복의 근원 하나님/);
   assert.match(context, /이른비/);
+  assert.match(context, /서귀포제일교회/);
+  assert.match(context, /항존직/);
+  const merged = catalog.mergeSessionGlossary("- 열방", {
+    materialKind: "강연자료",
+    properNouns: ["이종찬"],
+    terms: ["이른비"],
+  }, "테스트교회");
+  assert.match(merged, /열방/);
+  assert.match(merged, /이종찬/);
+  assert.match(merged, /이른비/);
+  assert.match(merged, /진행자료/);
+  const words = catalog.contextKeywords({
+    properNouns: ["조광우"],
+    terms: ["피택자"],
+    songTitles: ["만복의 근원 하나님"],
+  }, null);
+  assert.ok(words.includes("조광우"));
+  assert.ok(words.includes("피택자"));
   const style = catalog.sanitizeStyle({ layout: "nope", color: "red", bgOpacity: 2, fonts: {} });
   assert.equal(style.global.layout, "bottom");
   assert.equal(style.global.color, "#ffffff");
