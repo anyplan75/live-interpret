@@ -24,6 +24,9 @@ test("the web settings page starts a broadcast without picking a device", () => 
   assert.match(page, /id="ppStripLabels"/);
   assert.match(page, /id="phoneCount"/);
   assert.match(page, /id="pickBulletin"/);
+  assert.match(page, /id="churchGlossary"/);
+  assert.match(page, /id="saveChurchGlossary"/);
+  assert.match(page, /계정 용어집/);
   assert.match(page, /id="inputs"/);
   assert.match(page, /id="watchLangs"/);
   assert.match(page, /id="confirmHint"/);
@@ -86,10 +89,11 @@ test("the web settings page starts a broadcast without picking a device", () => 
   assert.match(client, /showName:\s*showBox\.checked|showName: showBox\.checked/);
   assert.match(page, /id="placeLine"/);
   assert.match(page, /org-services\.js\?v=/);
-  assert.match(page, /desk-client\.js\?v=20261120a/);
-  assert.match(page, /speech-style-ui\.js\?v=20261120a/);
-  assert.match(page, /desk-build 20261120a/);
-  assert.match(page, /qrcode-browser\.js\?v=20261120a/);
+  assert.match(page, /desk-client\.js\?v=20261202a/);
+  assert.match(page, /speech-style-ui\.js\?v=20261202a/);
+  assert.match(page, /desk-build 20261202a/);
+  assert.match(page, /qrcode-browser\.js\?v=20261202a/);
+  assert.match(client, /saveChurchGlossary|loadChurchGlossary|churchGlossary/);
   assert.match(page, /자막 입력 우선/);
   assert.match(client, /captionSourcePatch|captionSourceMode/);
   assert.match(page, /id="traitsList"/);
