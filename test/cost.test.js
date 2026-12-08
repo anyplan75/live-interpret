@@ -28,18 +28,18 @@ test("hourly package bills Korean and English as the base", () => {
 
   const english = new UsageMeter();
   english.start(["en"], 0);
-  const fifty = english.record("gpt-4o-mini", 50 * 60 * 1000);
+  const fifty = english.record("gpt-6-luna", 50 * 60 * 1000);
   assert.equal(fifty.churchKrw, 10000);
   assert.equal(fifty.chars, undefined);
   assert.deepEqual(Object.keys(fifty).sort(), ["apiKrw", "audioSeconds", "churchKrw", "updatedAt"]);
 
   const chinese = new UsageMeter();
   chinese.start(["en", "zh-CN"], 0);
-  assert.equal(chinese.record("gpt-4o-mini", 60 * 60 * 1000).churchKrw, 12000);
+  assert.equal(chinese.record("gpt-6-luna", 60 * 60 * 1000).churchKrw, 12000);
 
   const longer = new UsageMeter();
   longer.start(["en"], 0);
-  assert.equal(longer.record("gpt-4o-mini", 90 * 60 * 1000).churchKrw, 20000);
+  assert.equal(longer.record("gpt-6-luna", 90 * 60 * 1000).churchKrw, 20000);
 
   const first = cost.openBroadcast({ balance: 100000, languages: ["en"] });
   assert.equal(first.ok, true);
@@ -191,10 +191,10 @@ test("hourly package bills Korean and English as the base", () => {
 
   const priced = cost.estimateSermon({ minutes: 50, languages: ["en"] });
   assert.equal(priced.churchKrw, 10000);
-  assert.equal(priced.api.model, "gpt-4o-mini");
+  assert.equal(priced.api.model, "gpt-6-luna");
   assert.ok(priced.apiKrw > 0);
   assert.ok(priced.apiKrw < priced.churchKrw);
-  const high = cost.estimateSermon({ minutes: 50, languages: ["en"], model: "gpt-4o" });
+  const high = cost.estimateSermon({ minutes: 50, languages: ["en"], model: "gpt-6.1-sol" });
   assert.ok(high.apiKrw > priced.apiKrw);
   assert.equal(high.churchKrw, priced.churchKrw);
   assert.match(cost.rateCardText(), /10,000원/);
@@ -211,7 +211,7 @@ test("usage counter stores numbers and does not keep the transcript", async () =
   meter.addPcm16(24000 * 2, 24000);
   meter.addTranslation(sentence, ["en", "ja"]);
   meter.addTranslation(next, ["en"]);
-  const record = meter.record("gpt-4o-mini", 1000);
+  const record = meter.record("gpt-6-luna", 1000);
   const packed = JSON.stringify(record);
   assert.equal(packed.includes(sentence), false);
   assert.equal(packed.includes(next), false);
@@ -240,7 +240,7 @@ test("usage counter stores numbers and does not keep the transcript", async () =
   const textWrites = [];
   const pipeline = new Pipeline({
     apiKey: "sk-test",
-    model: "gpt-4o-mini",
+    model: "gpt-6-luna",
     targets: ["en", "ja"],
     usage: new UsageMeter(),
     cloud: {
@@ -282,8 +282,8 @@ test("recognition time is the captured pcm already sent", async () => {
   assert.deepEqual(seen, [second.length]);
   const meter = new UsageMeter();
   meter.addPcm16(seen[0], 24000);
-  assert.equal(meter.record("gpt-4o-mini", 1).audioSeconds, 1);
-  assert.equal(JSON.stringify(meter.record("gpt-4o-mini", 1)).includes("base64"), false);
+  assert.equal(meter.record("gpt-6-luna", 1).audioSeconds, 1);
+  assert.equal(JSON.stringify(meter.record("gpt-6-luna", 1)).includes("base64"), false);
 
   const fileSession = new SpeechSession({
     apiKey: "sk-test",

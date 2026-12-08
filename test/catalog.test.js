@@ -223,7 +223,7 @@ test("firebase paths stay under live-interpret", () => {
     name: "에이씨엠이",
     uid: "uid-company",
     email: "ops@example.com",
-    model: "gpt-4o-mini",
+    model: "gpt-6-luna",
     settings: { targets: ["en"] },
     lecture: true,
     face: false,
@@ -246,7 +246,10 @@ test("firebase paths stay under live-interpret", () => {
   assert.equal(toggled.writes["churches/acme-ab12/services/face"].registered, true);
   assert.equal(toggled.writes["churches/acme-ab12/services/face"].registeredAt, 20);
   assert.equal(catalog.isPreacherId(catalog.makePreacherId("김 목사")), true);
-  assert.equal(catalog.isModelId("gpt-4o-mini"), true);
+  assert.equal(catalog.isModelId("gpt-6-luna"), true);
+  assert.equal(catalog.isModelId("gpt-4o-mini"), false);
+  assert.equal(catalog.normalizeModel("gpt-4o-mini"), "gpt-6-luna");
+  assert.equal(catalog.normalizeModel("gpt-4o"), "gpt-6.1-sol");
   assert.equal(catalog.isModelId("other"), false);
   const context = catalog.sessionContextText({
     bulletin: {

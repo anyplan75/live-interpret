@@ -106,11 +106,16 @@
     maxSpeechMs: 20000,
   };
 
-  const defaultModel = "gpt-4o-mini";
+  const defaultModel = "gpt-6-luna";
   const models = [
-    { id: "gpt-4o-mini", label: "gpt-4o-mini (빠름·저렴)" },
-    { id: "gpt-4o", label: "gpt-4o (고품질)" },
+    { id: "gpt-6-luna", label: "gpt-6-luna (빠름·저렴)" },
+    { id: "gpt-6.1-sol", label: "gpt-6.1-sol (고품질)" },
   ];
+  /** 종료 예정인 옛 모델 이름을 새 이름으로 바꿉니다. */
+  const legacyModels = {
+    "gpt-4o-mini": "gpt-6-luna",
+    "gpt-4o": "gpt-6.1-sol",
+  };
 
   const BANNED_SEGMENTS = new Set(["cheil", "jifc"]);
   const platformKeyRel = "platform/openaiKey";
@@ -345,6 +350,11 @@
 
   function isModelId(id) {
     return models.some((model) => model.id === id);
+  }
+
+  function normalizeModel(id) {
+    const mapped = legacyModels[id] || id;
+    return isModelId(mapped) ? mapped : defaultModel;
   }
 
   function clipLine(value, max) {
@@ -716,6 +726,7 @@
     isPreacherId,
     makePreacherId,
     isModelId,
+    normalizeModel,
     parseSpeechLine,
     formatSpeechLine,
     parseSpeechLines,

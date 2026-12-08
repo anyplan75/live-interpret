@@ -450,7 +450,7 @@ class SpeechSession {
     if (meter && this.onAudio) this.onAudio(pcm);
     const wav = wavFromPcm16(pcm, 24000);
         const prompt = sttPrompt(this.churchName, this.sessionContext, this.spoken);
-    const models = ["gpt-4o-mini-transcribe", "whisper-1"];
+    const models = ["gpt-transcribe"];
     let lastError = null;
     for (const model of models) {
       try {
@@ -458,7 +458,7 @@ class SpeechSession {
         form.append("file", new Blob([wav], { type: "audio/wav" }), "speech.wav");
         form.append("model", model);
         form.append("language", this.language);
-        form.append("prompt", prompt.slice(0, model === "whisper-1" ? 220 : 800));
+        form.append("prompt", prompt.slice(0, 800));
         const res = await this.fetchImpl("https://api.openai.com/v1/audio/transcriptions", {
           method: "POST",
           headers: { Authorization: `Bearer ${this.apiKey}` },

@@ -5,6 +5,7 @@ const {
   isChurchId,
   isPreacherId,
   isModelId,
+  normalizeModel,
   redactSecrets,
   mergeSessionGlossary,
   sessionContextText,
@@ -1824,7 +1825,7 @@ class Engine {
     const churchGlossary = church.glossary && church.glossary.trim()
       ? church.glossary
       : defaultGlossary(church.name);
-    const model = isModelId(church.model) ? church.model : defaultModel;
+    const model = normalizeModel(church.model);
     const preachers = await firebase.listPreachers(church.id);
     let selected = preachers.find((item) => item.id === opts.preacherId) || null;
     if (!selected) throw new Error("이 계정에 등록된 강연자를 선택해 주세요.");

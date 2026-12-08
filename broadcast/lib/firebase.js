@@ -1,4 +1,4 @@
-const { firebase, underRoot, isChurchId, isPreacherId, churchIsActive, isPlatformKey, isModelId, redactSecrets, platformKeyRel, defaultModel } = require("./catalog");
+const { firebase, underRoot, isChurchId, isPreacherId, churchIsActive, isPlatformKey, isModelId, normalizeModel, redactSecrets, platformKeyRel, defaultModel } = require("./catalog");
 const { netFetch } = require("./net-fetch");
 const { isSessionFolder: folderOk } = require("./paths");
 const { applyStreamEvent } = require("./room-sync");
@@ -217,7 +217,7 @@ async function getChurch(id) {
     name: name.trim(),
     createdAt: createdAt || 0,
     glossary: typeof glossary === "string" ? glossary : "",
-    model: isModelId(model) ? model : defaultModel,
+    model: normalizeModel(model),
     accountUid,
     accountEmail,
     active: churchIsActive(active),
