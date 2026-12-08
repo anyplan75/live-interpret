@@ -13,7 +13,7 @@ test("pipeline saves per-language text and never audio", async () => {
   const translated = [];
   const pipeline = new Pipeline({
     apiKey: "sk-test",
-    model: "gpt-4o-mini",
+    model: "gpt-6-luna",
     targets: ["en", "ja"],
     glossary: "용어",
     files: writer,

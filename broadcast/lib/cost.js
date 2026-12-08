@@ -27,8 +27,10 @@
   const CHARS_PER_REQUEST = 100;
   const BATCH_SIZE = 5;
   const MODEL_PRICES = {
-    "gpt-4o-mini": { inputPerMillion: 0.15, outputPerMillion: 0.60 },
-    "gpt-4o": { inputPerMillion: 2.5, outputPerMillion: 10 },
+    "gpt-6-luna": { inputPerMillion: 0.10, outputPerMillion: 0.50 },
+    "gpt-6.1-sol": { inputPerMillion: 2.0, outputPerMillion: 10 },
+    "gpt-4o-mini": { inputPerMillion: 0.10, outputPerMillion: 0.50 },
+    "gpt-4o": { inputPerMillion: 2.0, outputPerMillion: 10 },
   };
 
   function formatKrw(value) {
@@ -54,8 +56,8 @@
   }
 
   function apiBreakdown(audioSeconds, chars, model) {
-    const prices = MODEL_PRICES[model] || MODEL_PRICES["gpt-4o-mini"];
-    const usedModel = MODEL_PRICES[model] ? model : "gpt-4o-mini";
+    const prices = MODEL_PRICES[model] || MODEL_PRICES["gpt-6-luna"];
+    const usedModel = MODEL_PRICES[model] ? model : "gpt-6-luna";
     const transcribeUsd = (Number(audioSeconds) || 0) / 60 * TRANSCRIBE_USD_PER_MIN;
     const langs = Object.values(chars);
     if (!langs.length) {
@@ -726,7 +728,7 @@
     const minutes = opts && opts.minutes != null ? opts.minutes : SERMON_MINUTES;
     const names = languageList(opts && opts.languages != null ? opts.languages : 1);
     const charsPerMinute = opts && opts.charsPerMinute != null ? opts.charsPerMinute : CHARS_PER_MINUTE;
-    const model = opts && opts.model ? opts.model : "gpt-4o-mini";
+    const model = opts && opts.model ? opts.model : "gpt-6-luna";
     const chars = {};
     const per = Math.round(minutes * charsPerMinute);
     names.forEach((lang) => {

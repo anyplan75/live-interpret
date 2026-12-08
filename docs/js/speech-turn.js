@@ -50,7 +50,7 @@
     const fetchImpl = source.fetchImpl || fetch;
     const wav = wavBytes(pcm, source.sampleRate || 24000);
     const language = source.transcriptionLanguage || source.language || "ko";
-    const models = ["gpt-4o-mini-transcribe", "whisper-1"];
+    const models = ["gpt-transcribe"];
     let last = null;
     for (const model of models) {
       const form = new FormData();
@@ -82,7 +82,7 @@
     if (from === to) return line;
     if (!source.apiKey) throw new Error("번역 키가 없습니다.");
     const fetchImpl = source.fetchImpl || fetch;
-    const model = source.model || "gpt-4o-mini";
+    const model = source.model || "gpt-6-luna";
     const res = await fetchImpl("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -92,6 +92,7 @@
       body: JSON.stringify({
         model,
         temperature: 0.15,
+        reasoning_effort: "none",
         messages: [{
           role: "user",
           content: `너는 실시간 통역자다. 원문은 ${from}다. ${to}로만 자연스럽게 번역하라. 요약하거나 설명을 붙이지 마라. 번역문만 출력하라.\n\n${line}`,

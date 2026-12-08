@@ -44,7 +44,7 @@ test("bulletin image is stored on disk and extraction is normalized", async () =
   };
   const extracted = await bulletin.analyzeBulletinImage({
     apiKey: "sk-test",
-    model: "gpt-4o-mini",
+    model: "gpt-6-luna",
     imagePath: stored.absolutePath,
     materialKind: "주보",
     fetchImpl,

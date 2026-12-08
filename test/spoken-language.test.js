@@ -232,7 +232,7 @@ test("every spoken language is heard on its own channel, including Chinese besid
   function make(plan) {
     return new Pipeline({
       apiKey: "sk-test",
-      model: "gpt-4o-mini",
+      model: "gpt-6-luna",
       sourceLang: plan.spoken,
       targets: plan.targets,
       speaker: plan.speaker,
