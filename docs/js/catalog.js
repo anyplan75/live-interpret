@@ -88,6 +88,10 @@
     rootPath: "live-interpret",
   };
   const pagesBase = "https://anyplan75.github.io/live-interpret";
+  // Cloud Functions(us-central1). 대면 통역은 브라우저에 OpenAI 키를 두지 않고 faceTurn 만 호출합니다.
+  const functionsBase = "https://us-central1-live-interpret-db65e.cloudfunctions.net";
+  const faceTurnUrl = `${functionsBase}/faceTurn`;
+  const webEnvUrl = `${functionsBase}/webEnv`;
   // 휴대폰 입력(말하는 쪽)과 웹 자막 청중은 한도가 다릅니다. 웹 청중은 요금에 넣지 않습니다.
   const MAX_PHONE_INPUTS = 8;
   const MAX_WEB_AUDIENCE = 3000;
@@ -687,6 +691,9 @@
     subtitleFont,
     firebase,
     pagesBase,
+    functionsBase,
+    faceTurnUrl,
+    webEnvUrl,
     MAX_PHONE_INPUTS,
     MAX_WEB_AUDIENCE,
     timing,
