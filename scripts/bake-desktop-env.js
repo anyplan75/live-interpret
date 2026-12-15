@@ -90,9 +90,15 @@ async function bakeInto(context, opts = {}) {
   const dir = resourcesDir(context);
   fs.mkdirSync(dir, { recursive: true });
   const dest = path.join(dir, ".env");
-  // 맥 앱스토어 패키지는 루트만 읽는 파일을 거절한다. 앱을 실행하는 사용자도 이 파일을 읽을 수 있어야 한다.
-  fs.writeFileSync(dest, packagedEnvText(apiKey), { mode: 0o644 });
-  log(`설치 파일에 Firebase 웹 접속 키를 넣었습니다. 길이 ${apiKey.length}`);
+  // 맥 앱스토어는 다른 사용자도 읽어야 해서 644가 필요합니다. 그 밖(Developer ID·윈도우)은 소유자만 읽게 0600으로 좁힙니다.
+  const mode = context.electronPlatformName === "mas" ? 0o644 : 0o600;
+  fs.writeFileSync(dest, packagedEnvText(apiKey), { mode });
+  try {
+    fs.chmodSync(dest, mode);
+  } catch (_) {
+    /* 윈도우 등에서 chmod가 무시될 수 있습니다 */
+  }
+  log(`설치 파일에 Firebase 웹 접속 키를 넣었습니다. 길이 ${apiKey.length} 권한 ${mode.toString(8)}`);
   alignMasHelperNames(context, log);
   return dest;
 }

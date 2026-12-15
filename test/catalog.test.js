@@ -296,10 +296,9 @@ test("firebase api key is not committed", () => {
   assert.match(example, /^DEPOSIT_HMAC_SECRET=$/m);
   assert.equal(/AIza[0-9A-Za-z\-_]{20,}/.test(example), false);
   const skip = new Set(["node_modules", ".git", "dist", "out"]);
-  // 강연·회의, 대면, 전체 관리자 페이지는 브라우저 로그인에 이 파일 하나만 쓴다.
+  // 웹 접속 키는 저장소에 두지 않습니다. 로컬은 serve-web, Pages는 webEnv 함수가 채웁니다.
   const phoneKeyFile = path.join("docs", "js", "phone-firebase-env.js");
   const hits = [];
-  let phoneKeySeen = false;
   function walk(dir) {
     for (const name of fs.readdirSync(dir)) {
       if (skip.has(name) || name === ".env") continue;
@@ -311,16 +310,16 @@ test("firebase api key is not committed", () => {
         const text = fs.readFileSync(full);
         if (text.includes(0)) continue;
         if (!/AIza[0-9A-Za-z\-_]{20,}/.test(text.toString("utf8"))) continue;
-        if (rel === phoneKeyFile) phoneKeySeen = true;
-        else hits.push(rel);
+        hits.push(rel);
       }
     }
   }
   walk(root);
-  assert.equal(phoneKeySeen, true);
+  assert.deepEqual(hits, []);
   const phoneKey = fs.readFileSync(path.join(root, phoneKeyFile), "utf8");
   assert.match(phoneKey, /FIREBASE_API_KEY/);
-  assert.equal((phoneKey.match(/AIza[0-9A-Za-z\-_]{20,}/g) || []).length, 1);
+  assert.match(phoneKey, /webEnv/);
+  assert.equal(/AIza[0-9A-Za-z\-_]{20,}/.test(phoneKey), false);
   assert.equal(/AIza/.test(fs.readFileSync(path.join(root, "docs/js/runtime-env.js"), "utf8")), false);
   for (const page of ["docs/face/index.html", "docs/admin.html"]) {
     const html = fs.readFileSync(path.join(root, page), "utf8");
