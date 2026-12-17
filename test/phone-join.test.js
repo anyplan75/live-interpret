@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const http = require("http");
 const { spawn } = require("child_process");
 const { PhoneJoin, publicMicUrl, parseIce } = require("../broadcast/lib/phone-join");
 const { downsampleFloatToPcm16 } = require("../broadcast/lib/pcm16");
@@ -880,7 +881,7 @@ function chromeBin() {
   return candidates.find((item) => fs.existsSync(item)) || "";
 }
 
-function browserSecureContext(bin, url) {
+function browserSecureContext(bin, url, extraArgs) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "live-interpret-chrome-"));
   const chrome = spawn(bin, [
     "--headless=old",
@@ -889,6 +890,7 @@ function browserSecureContext(bin, url) {
     "--no-proxy-server",
     "--remote-debugging-port=0",
     `--user-data-dir=${profile}`,
+    ...(extraArgs || []),
     "about:blank",
   ], { stdio: ["ignore", "ignore", "pipe"] });
   const done = new Promise((resolve, reject) => {
@@ -929,14 +931,20 @@ function browserSecureContext(bin, url) {
     });
     await send("Page.enable");
     await send("Page.navigate", { url });
-    await new Promise((resolve) => setTimeout(resolve, 3000));
-    const evaluated = await send("Runtime.evaluate", {
-      expression: "JSON.stringify({ isSecureContext: window.isSecureContext, hasMedia: !!(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function'), protocol: location.protocol, host: location.host })",
-      returnByValue: true,
-    });
+    const deadline = Date.now() + 8000;
+    let pageState = null;
+    while (Date.now() < deadline) {
+      const evaluated = await send("Runtime.evaluate", {
+        expression: "JSON.stringify({ isSecureContext: window.isSecureContext, hasMedia: !!(navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function'), protocol: location.protocol, host: location.host, ready: document.readyState })",
+        returnByValue: true,
+      });
+      pageState = JSON.parse(evaluated.result.result.value);
+      if (pageState.ready === "complete" && pageState.protocol !== "about:" && pageState.protocol !== "chrome-error:") break;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
     ws.close();
     await closeBrowser(chrome, profile);
-    return JSON.parse(evaluated.result.result.value);
+    return pageState;
   }).catch(async (err) => {
     await closeBrowser(chrome, profile);
     throw err;
@@ -1211,20 +1219,40 @@ test("a phone heard line is shown with the phone name and is not a reordered sou
   assert.equal(subs.some((row) => row.ko && row.ko.text === "CHO JUN: 안녕하세요"), true);
 });
 
+function startPlainHttpPage() {
+  const server = http.createServer((req, res) => {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    res.end("<!doctype html><title>http</title>ok");
+  });
+  return new Promise((resolve, reject) => {
+    server.listen(0, "127.0.0.1", () => resolve(server));
+    server.on("error", reject);
+  });
+}
+
 test("plain http hides the microphone and https exposes it", { timeout: 60000 }, async (t) => {
   const bin = chromeBin();
   if (!bin) {
     t.skip("this machine has no desktop browser to check the secure-context rule");
     return;
   }
+  const server = await startPlainHttpPage();
+  t.after(() => new Promise((resolve) => server.close(() => resolve())));
+  const port = server.address().port;
+  const host = "phone-insecure.test";
   const secure = await browserSecureContext(bin, "https://example.com/");
-  const insecure = await browserSecureContext(bin, "http://neverssl.com/");
+  const insecure = await browserSecureContext(
+    bin,
+    `http://${host}:${port}/`,
+    [`--host-resolver-rules=MAP ${host} 127.0.0.1`]
+  );
   assert.equal(secure.isSecureContext, true);
   assert.equal(secure.hasMedia, true);
   assert.equal(secure.protocol, "https:");
   assert.equal(insecure.isSecureContext, false);
   assert.equal(insecure.hasMedia, false);
   assert.equal(insecure.protocol, "http:");
+  assert.equal(insecure.host, `${host}:${port}`);
   assert.match(publicMicUrl("https://anyplan75.github.io/live-interpret", "b".repeat(32)), /^https:\/\/anyplan75\.github\.io\/live-interpret\/mic\/\?s=b{32}$/);
 });
 
