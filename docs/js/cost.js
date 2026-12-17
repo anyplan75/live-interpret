@@ -28,9 +28,8 @@
   const BATCH_SIZE = 5;
   const MODEL_PRICES = {
     "gpt-6-luna": { inputPerMillion: 0.10, outputPerMillion: 0.50 },
-    "gpt-6.1-sol": { inputPerMillion: 2.0, outputPerMillion: 10 },
     "gpt-4o-mini": { inputPerMillion: 0.10, outputPerMillion: 0.50 },
-    "gpt-4o": { inputPerMillion: 2.0, outputPerMillion: 10 },
+    "gpt-4o": { inputPerMillion: 0.10, outputPerMillion: 0.50 },
   };
 
   function formatKrw(value) {

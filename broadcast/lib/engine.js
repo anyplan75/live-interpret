@@ -4,7 +4,6 @@ const {
   defaultModel,
   isChurchId,
   isPreacherId,
-  isModelId,
   normalizeModel,
   redactSecrets,
   mergeSessionGlossary,

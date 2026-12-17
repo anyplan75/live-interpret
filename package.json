@@ -48,6 +48,7 @@
     "files": [
       "desktop.js",
       "broadcast/**/*",
+      "!broadcast/lib/propresenter/mock.js",
       "settings/**/*",
       "docs/js/catalog.js",
       "docs/js/languages.js",

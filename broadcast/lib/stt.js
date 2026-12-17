@@ -457,7 +457,7 @@ class SpeechSession {
         const form = new FormData();
         form.append("file", new Blob([wav], { type: "audio/wav" }), "speech.wav");
         form.append("model", model);
-        form.append("language", this.language);
+        form.append("languages[]", this.language);
         form.append("prompt", prompt.slice(0, 800));
         const res = await this.fetchImpl("https://api.openai.com/v1/audio/transcriptions", {
           method: "POST",

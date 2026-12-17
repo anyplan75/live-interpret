@@ -194,9 +194,9 @@ test("hourly package bills Korean and English as the base", () => {
   assert.equal(priced.api.model, "gpt-6-luna");
   assert.ok(priced.apiKrw > 0);
   assert.ok(priced.apiKrw < priced.churchKrw);
-  const high = cost.estimateSermon({ minutes: 50, languages: ["en"], model: "gpt-6.1-sol" });
-  assert.ok(high.apiKrw > priced.apiKrw);
-  assert.equal(high.churchKrw, priced.churchKrw);
+  const legacy = cost.estimateSermon({ minutes: 50, languages: ["en"], model: "gpt-4o" });
+  assert.equal(legacy.apiKrw, priced.apiKrw);
+  assert.equal(legacy.churchKrw, priced.churchKrw);
   assert.match(cost.rateCardText(), /10,000원/);
   assert.match(cost.rateCardText(), /2,000원/);
   assert.match(cost.rateCardText(), /3,000원/);

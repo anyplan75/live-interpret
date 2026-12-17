@@ -1,4 +1,4 @@
-const { firebase, underRoot, isChurchId, isPreacherId, churchIsActive, isPlatformKey, isModelId, normalizeModel, redactSecrets, platformKeyRel, defaultModel } = require("./catalog");
+const { firebase, underRoot, isChurchId, isPreacherId, churchIsActive, isPlatformKey, normalizeModel, redactSecrets, platformKeyRel } = require("./catalog");
 const { netFetch } = require("./net-fetch");
 const { isSessionFolder: folderOk } = require("./paths");
 const { applyStreamEvent } = require("./room-sync");

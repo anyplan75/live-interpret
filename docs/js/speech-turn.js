@@ -1,6 +1,6 @@
 /**
- * 대면 통역의 한 마디. 인식과 번역은 방송 앱과 같은 OpenAI 주소를 씁니다.
- * 키는 인자로만 받고, 오류 문장에 남기지 않습니다.
+ * 대면 통역의 한 마디.
+ * 브라우저는 OpenAI 키를 쓰지 않고, Cloud Function faceTurn 만 호출합니다.
  */
 (function (root, factory) {
   const api = factory();
@@ -36,6 +36,17 @@
     return out;
   }
 
+  function bytesToBase64(bytes) {
+    const bin = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes || []);
+    if (typeof Buffer !== "undefined") return Buffer.from(bin).toString("base64");
+    let out = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < bin.length; i += chunk) {
+      out += String.fromCharCode.apply(null, bin.subarray(i, i + chunk));
+    }
+    return btoa(out);
+  }
+
   async function readJson(res) {
     try {
       return await res.json();
@@ -44,70 +55,40 @@
     }
   }
 
-  async function transcribePcm(pcm, opts) {
+  /**
+   * 서버 프록시로 인식·번역합니다. 클라이언트 비밀 열쇠 인자는 받지 않습니다.
+   */
+  async function faceTurn(pcm, opts) {
     const source = opts || {};
-    if (!source.apiKey) throw new Error("번역 키가 없습니다.");
+    if (!source.idToken) throw new Error("로그인이 필요합니다.");
+    if (!source.endpoint) throw new Error("통역 서버 주소가 없습니다.");
     const fetchImpl = source.fetchImpl || fetch;
     const wav = wavBytes(pcm, source.sampleRate || 24000);
-    const language = source.transcriptionLanguage || source.language || "ko";
-    const models = ["gpt-transcribe"];
-    let last = null;
-    for (const model of models) {
-      const form = new FormData();
-      form.append("file", new Blob([wav], { type: "audio/wav" }), "speech.wav");
-      form.append("model", model);
-      form.append("language", language);
-      const res = await fetchImpl("https://api.openai.com/v1/audio/transcriptions", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${source.apiKey}` },
-        body: form,
-      });
-      const data = await readJson(res);
-      if (!res.ok) {
-        last = new Error(safeError((data.error && data.error.message) || `음성 인식 ${res.status}`));
-        if (res.status === 404 || /model/i.test(last.message)) continue;
-        throw last;
-      }
-      return String(data.text || "").trim();
-    }
-    throw last || new Error("음성 인식에 실패했습니다.");
-  }
-
-  async function translateLine(text, opts) {
-    const source = opts || {};
-    const line = String(text || "").trim();
-    const from = String(source.sourceLang || "ko");
-    const to = String(source.targetLang || "en");
-    if (!line) return "";
-    if (from === to) return line;
-    if (!source.apiKey) throw new Error("번역 키가 없습니다.");
-    const fetchImpl = source.fetchImpl || fetch;
-    const model = source.model || "gpt-6-luna";
-    const res = await fetchImpl("https://api.openai.com/v1/chat/completions", {
+    const targetLangs = Array.isArray(source.targetLangs) ? source.targetLangs : [];
+    const res = await fetchImpl(String(source.endpoint), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${source.apiKey}`,
+        Authorization: `Bearer ${source.idToken}`,
       },
       body: JSON.stringify({
-        model,
-        temperature: 0.15,
-        reasoning_effort: "none",
-        messages: [{
-          role: "user",
-          content: `너는 실시간 통역자다. 원문은 ${from}다. ${to}로만 자연스럽게 번역하라. 요약하거나 설명을 붙이지 마라. 번역문만 출력하라.\n\n${line}`,
-        }],
+        wavBase64: bytesToBase64(wav),
+        sampleRate: source.sampleRate || 24000,
+        sourceLang: source.sourceLang || "ko",
+        transcriptionLanguage: source.transcriptionLanguage || source.sourceLang || "ko",
+        targetLangs,
+        model: source.model || "gpt-6-luna",
       }),
     });
     const data = await readJson(res);
-    if (!res.ok || data.error) {
-      throw new Error(safeError((data.error && data.error.message) || `번역 요청 실패 (${res.status})`));
+    if (!res.ok || data.ok === false) {
+      throw new Error(safeError((data && data.error) || `통역 요청 실패 (${res.status})`));
     }
-    const content = data.choices && data.choices[0] && data.choices[0].message
-      ? data.choices[0].message.content
-      : "";
-    return String(content || "").trim();
+    return {
+      heard: String(data.heard || "").trim(),
+      translations: data.translations && typeof data.translations === "object" ? data.translations : {},
+    };
   }
 
-  return { wavBytes, safeError, transcribePcm, translateLine };
+  return { wavBytes, bytesToBase64, safeError, faceTurn };
 });

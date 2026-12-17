@@ -39,7 +39,7 @@ test("spoken language is not translated or billed again", () => {
   assert.equal(cost.packageKrw({ minutes: 60, languages: catalog.translationTargets(["en"], "ja") }), 10000);
 });
 
-test("recognition follows the spoken language and does not translate it into itself", () => {
+test("recognition follows the spoken language and does not translate it into itself", async () => {
   const sent = [];
   const session = new SpeechSession({
     apiKey: "sk-test",
@@ -58,6 +58,25 @@ test("recognition follows the spoken language and does not translate it into its
   chinese.ws = { readyState: 1, send(raw) { sent.push(JSON.parse(raw)); } };
   chinese.sendSession();
   assert.deepEqual(sent[1].session.audio.input.transcription.languages, ["zh"]);
+
+  const fileCalls = [];
+  const fileSession = new SpeechSession({
+    apiKey: "sk-test",
+    language: "zh-TW",
+    fetchImpl: async (_url, opts) => {
+      fileCalls.push({
+        model: opts.body.get("model"),
+        language: opts.body.get("language"),
+        languages: opts.body.getAll("languages[]"),
+      });
+      return { ok: true, status: 200, json: async () => ({ text: "안녕" }) };
+    },
+  });
+  fileSession.mode = "file";
+  await fileSession.postFile(Buffer.alloc(9600));
+  assert.equal(fileCalls[0].model, "gpt-transcribe");
+  assert.equal(fileCalls[0].language, null);
+  assert.deepEqual(fileCalls[0].languages, ["zh"]);
 
   const korean = buildPrompt("아멘", ["en"], {});
   assert.match(korean, /교정된 한국어/);

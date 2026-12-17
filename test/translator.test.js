@@ -34,7 +34,7 @@ test("translation batches languages and retries a bad JSON response", async () =
   const fetchImpl = async (_url, opts) => {
     const body = JSON.parse(opts.body);
     const prompt = body.messages[0].content;
-    calls.push({ prompt, temperature: body.temperature, model: body.model });
+    calls.push({ prompt, temperature: body.temperature, model: body.model, reasoning: body.reasoning_effort });
     if (calls.length === 1) return jsonResponse(null, true) && {
       ok: true,
       status: 200,
@@ -61,6 +61,7 @@ test("translation batches languages and retries a bad JSON response", async () =
   assert.equal(result.id, "id");
   assert.ok(calls.length >= 3);
   assert.equal(calls[0].temperature, 0.15);
+  assert.equal(calls[0].reasoning, "none");
   assert.equal(calls[0].model, "gpt-6-luna");
   assert.match(calls.at(-1).prompt, /이미 교정된 문장/);
   assert.match(calls[2].prompt, /테스트교회/);
