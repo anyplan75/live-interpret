@@ -51,6 +51,19 @@ function languageCode(code) {
   return value;
 }
 
+/** 종료 예정 채팅 모델 이름을 공식 대체 이름으로 바꿉니다. */
+function normalizeChatModel(id) {
+  const value = String(id || "").trim();
+  if (value === "gpt-6-luna") return value;
+  return "gpt-6-luna";
+}
+
+function transcriptionLanguages(code) {
+  const value = languageCode(code);
+  if (value === "zh-CN" || value === "zh-TW" || value === "zh") return ["zh"];
+  return [value];
+}
+
 async function assertCaller(admin, idToken) {
   if (!idToken) {
     const err = new Error("로그인이 필요합니다.");
@@ -93,14 +106,14 @@ async function readOpenAiKey(admin) {
 
 async function transcribeWav(wav, opts) {
   const fetchImpl = opts.fetchImpl || fetch;
-  const language = languageCode(opts.language);
-  const models = ["gpt-4o-mini-transcribe", "whisper-1"];
+  const languages = transcriptionLanguages(opts.language);
+  const models = ["gpt-transcribe"];
   let last = null;
   for (const model of models) {
     const form = new FormData();
     form.append("file", new Blob([wav], { type: "audio/wav" }), "speech.wav");
     form.append("model", model);
-    form.append("language", language);
+    languages.forEach((language) => form.append("languages[]", language));
     const res = await fetchImpl("https://api.openai.com/v1/audio/transcriptions", {
       method: "POST",
       headers: { Authorization: `Bearer ${opts.apiKey}` },
@@ -129,7 +142,7 @@ async function translateLine(text, opts) {
   if (!line) return "";
   if (from === to) return line;
   const fetchImpl = opts.fetchImpl || fetch;
-  const model = String(opts.model || "gpt-4o-mini").slice(0, 64);
+  const model = normalizeChatModel(opts.model);
   const res = await fetchImpl("https://api.openai.com/v1/chat/completions", {
     method: "POST",
     headers: {
@@ -139,6 +152,7 @@ async function translateLine(text, opts) {
     body: JSON.stringify({
       model,
       temperature: 0.15,
+      reasoning_effort: "none",
       messages: [{
         role: "user",
         content: `너는 실시간 통역자다. 원문은 ${from}다. ${to}로만 자연스럽게 번역하라. 요약하거나 설명을 붙이지 마라. 번역문만 출력하라.\n\n${line}`,

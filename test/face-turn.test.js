@@ -30,14 +30,22 @@ test("runFaceTurn transcribes and translates through mocked OpenAI", async () =>
   const wavBase64 = wav.toString("base64");
   const calls = [];
   const fetchImpl = async (url, opts) => {
-    calls.push({ url: String(url), hasAuth: /Bearer sk-/.test(String(opts && opts.headers && opts.headers.Authorization)) });
+    const call = { url: String(url), hasAuth: /Bearer sk-/.test(String(opts && opts.headers && opts.headers.Authorization)) };
     if (String(url).includes("/audio/transcriptions")) {
+      call.model = opts.body.get("model");
+      call.language = opts.body.get("language");
+      call.languages = opts.body.getAll("languages[]");
+      calls.push(call);
       return {
         ok: true,
         status: 200,
         async json() { return { text: "안녕하세요" }; },
       };
     }
+    const body = JSON.parse(opts.body);
+    call.model = body.model;
+    call.reasoning = body.reasoning_effort;
+    calls.push(call);
     return {
       ok: true,
       status: 200,
@@ -49,6 +57,7 @@ test("runFaceTurn transcribes and translates through mocked OpenAI", async () =>
   const result = await runFaceTurn({
     wavBase64,
     sourceLang: "ko",
+    transcriptionLanguage: "zh-CN",
     targetLangs: ["en", "ko"],
     model: "gpt-4o-mini",
   }, { apiKey: "sk-testkeyxxxxxxxxxxxx", fetchImpl });
@@ -58,6 +67,11 @@ test("runFaceTurn transcribes and translates through mocked OpenAI", async () =>
   assert.equal(result.translations.ko, undefined);
   assert.equal(calls.length >= 2, true);
   assert.equal(calls.every((call) => call.hasAuth), true);
+  assert.equal(calls[0].model, "gpt-transcribe");
+  assert.equal(calls[0].language, null);
+  assert.deepEqual(calls[0].languages, ["zh"]);
+  assert.equal(calls[1].model, "gpt-6-luna");
+  assert.equal(calls[1].reasoning, "none");
 });
 
 test("decodeWavBase64 rejects empty and huge payloads", () => {

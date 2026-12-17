@@ -107,6 +107,7 @@ async function callOnce(koreanText, targetCodes, opts) {
       messages: [{ role: "user", content: buildPrompt(koreanText, targetCodes, opts) }],
       response_format: { type: "json_object" },
       temperature: 0.15,
+      reasoning_effort: "none",
     }),
     signal: AbortSignal.timeout(45000),
   });

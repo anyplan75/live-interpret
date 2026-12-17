@@ -77,7 +77,7 @@
         sourceLang: source.sourceLang || "ko",
         transcriptionLanguage: source.transcriptionLanguage || source.sourceLang || "ko",
         targetLangs,
-        model: source.model || "gpt-4o-mini",
+        model: source.model || "gpt-6-luna",
       }),
     });
     const data = await readJson(res);

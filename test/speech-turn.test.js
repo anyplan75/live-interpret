@@ -10,7 +10,7 @@ test("faceTurn posts wav to proxy with id token and no api key field", async () 
     endpoint: "https://example.test/faceTurn",
     sourceLang: "ko",
     targetLangs: ["en"],
-    model: "gpt-4o-mini",
+    model: "gpt-6-luna",
     sampleRate: 24000,
     fetchImpl: async (url, opts) => {
       seen = { url, opts };
