@@ -88,6 +88,10 @@
     rootPath: "live-interpret",
   };
   const pagesBase = "https://anyplan75.github.io/live-interpret";
+  // Cloud Functions(us-central1). 대면 통역은 브라우저에 OpenAI 키를 두지 않고 faceTurn 만 호출합니다.
+  const functionsBase = "https://us-central1-live-interpret-db65e.cloudfunctions.net";
+  const faceTurnUrl = `${functionsBase}/faceTurn`;
+  const webEnvUrl = `${functionsBase}/webEnv`;
   // 휴대폰 입력(말하는 쪽)과 웹 자막 청중은 한도가 다릅니다. 웹 청중은 요금에 넣지 않습니다.
   const MAX_PHONE_INPUTS = 8;
   const MAX_WEB_AUDIENCE = 3000;
@@ -106,11 +110,15 @@
     maxSpeechMs: 20000,
   };
 
-  const defaultModel = "gpt-4o-mini";
+  const defaultModel = "gpt-6-luna";
   const models = [
-    { id: "gpt-4o-mini", label: "gpt-4o-mini (빠름·저렴)" },
-    { id: "gpt-4o", label: "gpt-4o (고품질)" },
+    { id: "gpt-6-luna", label: "gpt-6-luna (기본)" },
   ];
+  /** 종료 예정인 옛 모델 이름을 새 이름으로 바꿉니다. */
+  const legacyModels = {
+    "gpt-4o-mini": "gpt-6-luna",
+    "gpt-4o": "gpt-6-luna",
+  };
 
   const BANNED_SEGMENTS = new Set(["cheil", "jifc"]);
   const platformKeyRel = "platform/openaiKey";
@@ -345,6 +353,11 @@
 
   function isModelId(id) {
     return models.some((model) => model.id === id);
+  }
+
+  function normalizeModel(id) {
+    const mapped = legacyModels[id] || id;
+    return isModelId(mapped) ? mapped : defaultModel;
   }
 
   function clipLine(value, max) {
@@ -687,6 +700,9 @@
     subtitleFont,
     firebase,
     pagesBase,
+    functionsBase,
+    faceTurnUrl,
+    webEnvUrl,
     MAX_PHONE_INPUTS,
     MAX_WEB_AUDIENCE,
     timing,
@@ -716,6 +732,7 @@
     isPreacherId,
     makePreacherId,
     isModelId,
+    normalizeModel,
     parseSpeechLine,
     formatSpeechLine,
     parseSpeechLines,

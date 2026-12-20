@@ -154,7 +154,7 @@ async function analyzeBulletinImage(opts) {
   const bytes = fs.readFileSync(imagePath);
   const mime = mimeFor(ext);
   const fetchImpl = opts.fetchImpl || fetch;
-  const model = opts.model || "gpt-4o-mini";
+  const model = opts.model || "gpt-6-luna";
   const materialKind = normalizeMaterialKind(opts.materialKind || opts.sheetName || opts.name);
   const prompt = analysisPrompt(materialKind);
   const response = await fetchImpl("https://api.openai.com/v1/chat/completions", {
@@ -166,6 +166,7 @@ async function analyzeBulletinImage(opts) {
     body: JSON.stringify({
       model,
       temperature: 0,
+      reasoning_effort: "none",
       response_format: { type: "json_object" },
       messages: [{
         role: "user",

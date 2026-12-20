@@ -16,7 +16,7 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://127.0.0.1:${port}`);
   let rel = decodeURIComponent(url.pathname);
   if (rel.endsWith("/")) rel += "index.html";
-  if (rel === "/js/runtime-env.js") {
+  if (rel === "/js/runtime-env.js" || rel === "/js/phone-firebase-env.js") {
     const key = process.env.FIREBASE_API_KEY || "";
     const body = `globalThis.LI_ENV = { FIREBASE_API_KEY: ${JSON.stringify(key)} };\n`;
     res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" });

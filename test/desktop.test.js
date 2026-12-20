@@ -234,7 +234,7 @@ test("installers build per OS and publish draft releases", () => {
   assert.doesNotMatch(packMac, /\.p12|CSC_LINK|CSC_KEY_PASSWORD|APPLE_APP_SPECIFIC_PASSWORD\s*[:=]\s*["'][^"']|BEGIN CERTIFICATE/);
 
   const workflow = read(".github/workflows/desktop.yml");
-  assert.match(workflow, /os: macos-14[\s\S]*platform: mac[\s\S]*arch: arm64/);
+  assert.match(workflow, /os: macos-15[\s\S]*platform: mac[\s\S]*arch: arm64/);
   assert.match(workflow, /os: windows-latest[\s\S]*platform: win[\s\S]*arch: x64/);
   assert.match(workflow, /runs-on: \$\{\{ matrix\.os \}\}/);
   assert.match(workflow, /--publish always/);

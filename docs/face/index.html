@@ -141,7 +141,6 @@
     let churchId = "";
     let churchModel = LI.catalog.defaultModel;
     let signedUser = null;
-    let platformKey = "";
     let room = null;
     let localStop = null;
     let paused = true;
@@ -260,34 +259,29 @@
       };
     }
 
-    async function ensureKey() {
-      if (platformKey) return platformKey;
-      const value = await LI.db.get(LI.catalog.platformKeyRel);
-      if (!LI.catalog.isPlatformKey(value)) throw new Error("번역 키가 아직 없습니다. 관리 화면에서 키를 먼저 저장해 주세요.");
-      platformKey = String(value).trim();
-      return platformKey;
-    }
-
     function targetsFor(spoken) {
       return [...new Set(roster.map((person) => person.spoken).filter((code) => code && code !== spoken))];
     }
 
     async function interpret(pcm, sourceLang, speakerName) {
       if (!sessionLive || paused || shownSeconds() <= 0) return;
-      const key = await ensureKey();
-      const heard = await LI.speechTurn.transcribePcm(pcm, {
-        apiKey: key,
-        transcriptionLanguage: LI.catalog.transcriptionLanguage(sourceLang),
-      });
-      if (!heard || !sessionLive || paused || shownSeconds() <= 0) return;
+      const user = firebase.auth().currentUser;
+      if (!user) throw new Error("로그인이 필요합니다.");
+      const idToken = await user.getIdToken();
       const targets = targetsFor(sourceLang);
+      const result = await LI.speechTurn.faceTurn(pcm, {
+        idToken,
+        endpoint: LI.catalog.faceTurnUrl,
+        sourceLang,
+        transcriptionLanguage: LI.catalog.transcriptionLanguage(sourceLang),
+        targetLangs: targets,
+        model: churchModel,
+      });
+      const heard = result && result.heard;
+      if (!heard || !sessionLive || paused || shownSeconds() <= 0) return;
+      const translations = result.translations || {};
       for (const targetLang of targets) {
-        const translated = await LI.speechTurn.translateLine(heard, {
-          apiKey: key,
-          sourceLang,
-          targetLang,
-          model: churchModel,
-        });
+        const translated = translations[targetLang];
         const message = LI.orgServices.captionMessage("host", targetLang, translated || heard);
         message.speaker = speakerName;
         if (room) room.sendAll(message);
@@ -777,7 +771,7 @@
       if (!church || !church.name) throw new Error("등록된 계정을 찾지 못했습니다.");
       church.id = row.churchId;
       churchId = row.churchId;
-      if (LI.catalog.isModelId(church.model)) churchModel = church.model;
+      churchModel = LI.catalog.normalizeModel(church.model);
       org = LI.orgServices.orgSnapshot(church);
       const gateResult = LI.orgServices.canStartPaid(org, "face");
       if (!gateResult.ok) throw new Error(gateResult.reason);
@@ -928,7 +922,6 @@
         stopSession("");
         resetSetup();
         org = null;
-        platformKey = "";
         try { await firebase.auth().signOut(); } catch (_) { /* 이미 로그아웃된 상태는 무시합니다 */ }
         hostCard.hidden = true;
         gate.hidden = false;
