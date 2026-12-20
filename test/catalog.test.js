@@ -300,7 +300,7 @@ test("firebase api key is not committed", () => {
   assert.match(example, /^DEPOSIT_HMAC_SECRET=$/m);
   assert.equal(/AIza[0-9A-Za-z\-_]{20,}/.test(example), false);
   const skip = new Set(["node_modules", ".git", "dist", "out"]);
-  // 웹 접속 키는 저장소에 두지 않습니다. 로컬은 serve-web, Pages는 webEnv 함수가 채웁니다.
+  // 웹 접속 키는 저장소에 두지 않습니다. 로컬은 serve-web, Pages는 webEnv 또는 RTDB webApiKey.
   const phoneKeyFile = path.join("docs", "js", "phone-firebase-env.js");
   const hits = [];
   function walk(dir) {
@@ -323,6 +323,7 @@ test("firebase api key is not committed", () => {
   const phoneKey = fs.readFileSync(path.join(root, phoneKeyFile), "utf8");
   assert.match(phoneKey, /FIREBASE_API_KEY/);
   assert.match(phoneKey, /webEnv/);
+  assert.match(phoneKey, /platform\/webApiKey/);
   assert.equal(/AIza[0-9A-Za-z\-_]{20,}/.test(phoneKey), false);
   assert.equal(/AIza/.test(fs.readFileSync(path.join(root, "docs/js/runtime-env.js"), "utf8")), false);
   for (const page of ["docs/face/index.html", "docs/admin.html"]) {
