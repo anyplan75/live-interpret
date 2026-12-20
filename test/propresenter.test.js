@@ -1,6 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const http = require("node:http");
+const path = require("node:path");
 const {
   normalizeSlideText,
   similarity,
@@ -175,5 +177,25 @@ test("local bridge HTTP /slide round-trip", async () => {
     assert.equal(received[0].text, "HTTP 슬라이드");
   } finally {
     await bridge.stop();
+  }
+});
+
+test("propresenter hub loads when mock.js is missing (packaged install)", () => {
+  const mockPath = path.join(__dirname, "../broadcast/lib/propresenter/mock.js");
+  const bakPath = `${mockPath}.bak-packaging-test`;
+  const indexPath = require.resolve("../broadcast/lib/propresenter/index.js");
+  const packagePath = require.resolve("../broadcast/lib/propresenter");
+  fs.renameSync(mockPath, bakPath);
+  try {
+    delete require.cache[indexPath];
+    delete require.cache[packagePath];
+    const fresh = require("../broadcast/lib/propresenter");
+    assert.equal(typeof fresh.createProPresenterHub, "function");
+    const hub = fresh.createProPresenterHub({ onCaption() {}, onLog() {} });
+    assert.equal(hub.status().mock, false);
+  } finally {
+    fs.renameSync(bakPath, mockPath);
+    delete require.cache[indexPath];
+    delete require.cache[packagePath];
   }
 });
