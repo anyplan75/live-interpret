@@ -125,7 +125,10 @@
 
   async function refreshToken() {
     const key = LI.catalog.firebase.apiKey;
-    if (!session || !session.refreshToken || !key) throw new Error("다시 로그인해 주세요.");
+    if (!key) {
+      throw new Error("웹 접속 키를 아직 받지 못했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.");
+    }
+    if (!session || !session.refreshToken) throw new Error("다시 로그인해 주세요.");
     const body = new URLSearchParams({
       grant_type: "refresh_token",
       refresh_token: session.refreshToken,
@@ -154,7 +157,9 @@
 
   async function signInPassword(email, password) {
     const key = LI.catalog.firebase.apiKey;
-    if (!key) throw new Error("다시 로그인해 주세요.");
+    if (!key) {
+      throw new Error("웹 접속 키를 아직 받지 못했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.");
+    }
     const res = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(key)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
