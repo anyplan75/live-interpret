@@ -19,6 +19,7 @@ const setupReady = require("./lib/setup-ready");
 const orgServices = require("../docs/js/org-services");
 const cost = require("./lib/cost");
 const { userText } = require("./lib/user-text");
+const sessionExport = require("./lib/session-export");
 
 app.setName("live-interpret");
 app.commandLine.appendSwitch("disable-renderer-backgrounding");
@@ -369,12 +370,12 @@ function send(payload) {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 520,
-    height: 760,
-    minWidth: 400,
-    minHeight: 480,
-    backgroundColor: "#0f1419",
-    title: "방송실",
+    width: 1440,
+    height: 900,
+    minWidth: 1200,
+    minHeight: 760,
+    backgroundColor: "#121212",
+    title: "실시간 통역시스템",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -396,14 +397,14 @@ function createWindow() {
     {
       label: "방송실",
       submenu: [
-        { label: "설정 사이트 열기", click: () => openSettingsApp() },
+        { label: "웹 설정 열기 (다른 기기)", click: () => openSettingsApp() },
         { type: "separator" },
         { role: "quit", label: "종료" },
       ],
     },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
-  win.loadFile(path.join(__dirname, "renderer", "room.html"));
+  win.loadFile(path.join(__dirname, "renderer", "studio.html"));
 }
 
 function sendPhone(msg) {
@@ -452,6 +453,7 @@ function registerIpc() {
   let pendingDesired = null;
   let cachedBalance = null;
   let balanceAt = 0;
+  let lastStatus = null;
 
   function note(text) {
     lastNotice = userText(text).slice(0, 180);
@@ -590,6 +592,7 @@ function registerIpc() {
       updatedAt: Date.now(),
       online: true,
       running: !!engine.running,
+      paused: !!engine.paused,
       balanceLabel: cachedBalance == null ? "0원" : cost.formatKrw(cachedBalance),
       remainingLabel: remaining > 0 ? cost.prepaidLabel(remaining) : "남은 시간 없음",
       sessionLabel: `이번 ${cost.formatKrw(charged || 0)}`,
@@ -621,6 +624,8 @@ function registerIpc() {
       board: engine.running ? hearingBoard : { live: "", heard: [], cards: [] },
       logs: hearingLogs,
     });
+    lastStatus = status;
+    if (win && !win.isDestroyed()) win.webContents.send("engine", { type: "room-status", status });
     try {
       await firebase.set(`churches/${roomChurchId}/room/status`, status);
     } catch (_) { /* 다음 상태 기록에서 다시 보냅니다 */ }
@@ -927,6 +932,7 @@ function registerIpc() {
     if (stopDesired) stopDesired();
     stopDesired = null;
     roomChurchId = "";
+    lastStatus = null;
     placeNameCache = { id: "", name: "" };
     appliedRev = 0;
   }
@@ -1482,6 +1488,101 @@ function registerIpc() {
 
   ipcMain.handle("broadcast:start", (_event, opts) => beginBroadcast(opts));
   ipcMain.handle("broadcast:stop", () => endBroadcast());
+  ipcMain.handle("broadcast:pause", async () => {
+    const result = await engine.pause();
+    publishRoom();
+    return result;
+  });
+  ipcMain.handle("broadcast:resume", async () => {
+    const result = await engine.resume();
+    publishRoom();
+    return result;
+  });
+
+  // 앱 화면도 웹 설정과 같은 desired 명령을 씁니다. 그래서 두 화면이 서로 같은 값을 봅니다.
+  ipcMain.handle("room:command", async (_event, patch) => {
+    const church = await requireChurch();
+    watchRoom(church.id);
+    const current = await firebase.get(`churches/${church.id}/room/desired`);
+    const next = roomSync.withRev(current, patch && typeof patch === "object" ? patch : {});
+    await firebase.set(`churches/${church.id}/room/desired`, next);
+    await applyDesired(next);
+    return { rev: next.rev };
+  });
+  ipcMain.handle("room:status", async () => {
+    await publishStatus();
+    return lastStatus;
+  });
+  ipcMain.handle("glossary:get", async () => {
+    const church = await requireChurch();
+    const raw = await firebase.get(`churches/${church.id}/glossary`);
+    return typeof raw === "string" && raw.trim() ? raw : catalog.defaultGlossary(church.name || "");
+  });
+  ipcMain.handle("glossary:set", async (_event, text) => {
+    const church = await requireChurch();
+    const body = String(text || "").trim();
+    if (!body) throw new Error("용어집이 비어 있습니다. 한 줄 이상 적어 주세요.");
+    if (body.length > 12000) throw new Error("용어집이 너무 깁니다. 12,000자 이하로 줄여 주세요.");
+    await firebase.set(`churches/${church.id}/glossary`, body);
+    return body;
+  });
+  ipcMain.handle("glossary:reset", async () => {
+    const church = await requireChurch();
+    const body = catalog.defaultGlossary(church.name || "");
+    await firebase.set(`churches/${church.id}/glossary`, body);
+    return body;
+  });
+  ipcMain.handle("preachers:list", async () => {
+    const church = await requireChurch();
+    return firebase.listPreachers(church.id);
+  });
+  ipcMain.handle("style:get", async () => {
+    const church = await requireChurch();
+    const existing = await firebase.get(`churches/${church.id}/live/settings`);
+    return catalog.styleFromSettings(existing || catalog.defaultLiveSettings());
+  });
+  ipcMain.handle("phone:drop", async (_event, connectionId) => {
+    await ensureAuth();
+    const id = orgServices.normalizeConnectionId(connectionId);
+    if (!phoneJoin || !phoneJoin.dropDesk(id)) throw new Error("연결된 휴대폰 칸은 뺄 수 없습니다.");
+    phoneJoin.countChosen = true;
+    phoneJoin.phoneCount = phoneJoin.desks.length;
+    try { await firebase.remove(`lectureJoins/${id}`); } catch (_) { /* 이미 없는 번호는 지울 것이 없습니다 */ }
+    writeSettings({ phoneCount: phoneJoin.phoneCount });
+    send({ type: "phone-join", info: phoneJoin.info() });
+    publishRoom();
+    await mirrorDesiredPhoneCount(phoneJoin.phoneCount);
+    return phoneJoin.info();
+  });
+  ipcMain.handle("session:export", async (_event, opts) => {
+    const church = await requireChurch();
+    const dir = engine.sessionDir;
+    if (!dir || !fs.existsSync(dir)) throw new Error("내보낼 방송 기록이 없습니다.");
+    const include = {
+      source: !(opts && opts.source === false),
+      translations: !(opts && opts.translations === false),
+      summary: !(opts && opts.summary === false),
+    };
+    const texts = sessionExport.readSessionTexts(dir, engine.spoken || readSettings().spoken || "ko");
+    let summary = "";
+    let summaryError = "";
+    if (include.summary) {
+      try {
+        summary = await sessionExport.summarize({
+          apiKey: await cachePlatformKey(),
+          model: church.model,
+          text: texts.source.text,
+        });
+      } catch (err) {
+        summaryError = userText(err);
+      }
+    }
+    const title = `${orgServices.cleanPlaceName(church.name) || "통역 기록"} · ${engine.folderName || ""}`.trim();
+    const file = path.join(dir, sessionExport.exportFileName(engine.folderName));
+    fs.writeFileSync(file, sessionExport.buildExport({ title, texts, summary, include }), "utf8");
+    shell.showItemInFolder(file);
+    return { path: file, summary, summaryError };
+  });
   ipcMain.handle("copy", (_event, text) => {
     clipboard.writeText(String(text || ""));
     return true;

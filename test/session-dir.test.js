@@ -40,10 +40,10 @@ test("a settings window opened alone does not borrow another folder", () => {
 
 test("the room draws mic samples and the settings launch passes the login folder", () => {
   const root = path.join(__dirname, "..");
-  const room = fs.readFileSync(path.join(root, "broadcast/renderer/room.js"), "utf8");
+  const room = fs.readFileSync(path.join(root, "broadcast/renderer/studio.js"), "utf8");
   const main = fs.readFileSync(path.join(root, "broadcast/main.js"), "utf8");
   const settings = fs.readFileSync(path.join(root, "settings/main.js"), "utf8");
-  assert.match(room, /event\.type === "levels"/);
+  assert.match(room, /"levels"/);
   assert.match(room, /\* 280/);
   assert.match(main, /https:\/\/anyplan75\.github\.io\/live-interpret\/desk\//);
   assert.match(main, /payload\.type === "levels"/);
