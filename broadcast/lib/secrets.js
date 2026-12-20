@@ -8,8 +8,13 @@ const SESSION_NAME = "admin-session.json";
 function writePrivate(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text, { mode: 0o600 });
-  fs.chmodSync(path.dirname(file), 0o700);
-  fs.chmodSync(file, 0o600);
+  // 부모 userData 폴더 chmod는 Windows에서 EACCES/EPERM이 나 로그인 전체가
+  // 「저장할 권한이 없습니다」로 보일 수 있어, 파일만 권한을 맞춘다.
+  try {
+    fs.chmodSync(file, 0o600);
+  } catch (_) {
+    /* Windows 등에서는 모드 변경이 막혀도 저장은 된 상태입니다 */
+  }
 }
 
 function readKey(dir) {

@@ -212,14 +212,14 @@ async function getReadable(rel, fallback) {
 
 async function getChurch(id) {
   assertChurch(id);
-  // createdAt 규칙은 예전에 관리자만 읽기였고, 교회 계정 로그인 시 401 → 「저장할 권한이 없습니다」로 보였다.
+  // name·active는 공개 읽기. 나머지 소유자 칸은 401이어도 로그인·연결 확인은 이어가게 한다.
   const [name, glossary, createdAt, active, model, account] = await Promise.all([
     get(`churches/${id}/name`),
-    get(`churches/${id}/glossary`),
+    getReadable(`churches/${id}/glossary`, ""),
     getReadable(`churches/${id}/createdAt`, 0),
     get(`churches/${id}/active`),
-    get(`churches/${id}/model`),
-    get(`churches/${id}/account`),
+    getReadable(`churches/${id}/model`, ""),
+    getReadable(`churches/${id}/account`, null),
   ]);
   if (typeof name !== "string" || !name.trim()) return null;
   const accountUid = account && typeof account.uid === "string" ? account.uid : "";

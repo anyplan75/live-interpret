@@ -171,9 +171,12 @@ async function requireChurch() {
   const link = await firebase.getAccountLink(session.localId);
   if (!link) throw new Error("이 계정에 연결된 방송 계정이 없습니다. 등록된 계정으로 로그인해 주세요.");
   const church = await firebase.getChurch(link.churchId);
-  if (!church || church.accountUid !== session.localId) {
+  if (!church) throw new Error("로그인한 계정이 이 방송과 맞지 않습니다. 다시 로그인해 주세요.");
+  // accounts/{uid} 연결을 신뢰한다. account 칸을 못 읽어도(옛 규칙·일시 401) 로그인을 막지 않는다.
+  if (church.accountUid && church.accountUid !== session.localId) {
     throw new Error("로그인한 계정이 이 방송과 맞지 않습니다. 다시 로그인해 주세요.");
   }
+  if (!church.accountUid) church.accountUid = session.localId;
   return church;
 }
 

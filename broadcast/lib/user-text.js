@@ -33,6 +33,10 @@
       body = korean ? korean[0].trim() : "";
     }
     if (!body) return "다시 시도해 주세요.";
+    // Node EACCES/EPERM 문구에도 permission denied가 들어 Firebase 저장 실패와 헷갈리지 않게 먼저 가른다.
+    if (/\b(EACCES|EPERM)\b/i.test(body) || (/permission denied/i.test(body) && /\b(chmod|open|mkdir|rename|unlink)\b/i.test(body))) {
+      return "이 컴퓨터에 로그인 정보를 저장하지 못했습니다. 앱을 종료한 뒤 다시 실행해 주세요.";
+    }
     if (/firebase\s+401|permission denied/i.test(body)) {
       return "저장할 권한이 없습니다. 다시 로그인한 뒤 한 번 더 시도해 주세요.";
     }

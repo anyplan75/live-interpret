@@ -5,10 +5,13 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 
-test("getChurch uses getReadable for createdAt so church login survives 401", () => {
+test("getChurch uses getReadable for owner fields so church login survives 401", () => {
   const src = fs.readFileSync(path.join(root, "broadcast/lib/firebase.js"), "utf8");
   assert.match(src, /function getReadable\(/);
   assert.match(src, /getReadable\(`churches\/\$\{id\}\/createdAt`/);
+  assert.match(src, /getReadable\(`churches\/\$\{id\}\/glossary`/);
+  assert.match(src, /getReadable\(`churches\/\$\{id\}\/model`/);
+  assert.match(src, /getReadable\(`churches\/\$\{id\}\/account`/);
   assert.match(src, /permission denied/);
 });
 
