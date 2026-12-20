@@ -199,15 +199,27 @@ async function getAccountLink(uid) {
   return { churchId: row.churchId };
 }
 
+/** 관리자 전용 칸을 교회 계정이 못 읽어도 로그인·방송은 이어지게 한다. */
+async function getReadable(rel, fallback) {
+  try {
+    return await get(rel);
+  } catch (err) {
+    const text = err && err.message ? String(err.message) : "";
+    if (/firebase\s+401|permission denied/i.test(text)) return fallback;
+    throw err;
+  }
+}
+
 async function getChurch(id) {
   assertChurch(id);
+  // name·active는 공개 읽기. 나머지 소유자 칸은 401이어도 로그인·연결 확인은 이어가게 한다.
   const [name, glossary, createdAt, active, model, account] = await Promise.all([
     get(`churches/${id}/name`),
-    get(`churches/${id}/glossary`),
-    get(`churches/${id}/createdAt`),
+    getReadable(`churches/${id}/glossary`, ""),
+    getReadable(`churches/${id}/createdAt`, 0),
     get(`churches/${id}/active`),
-    get(`churches/${id}/model`),
-    get(`churches/${id}/account`),
+    getReadable(`churches/${id}/model`, ""),
+    getReadable(`churches/${id}/account`, null),
   ]);
   if (typeof name !== "string" || !name.trim()) return null;
   const accountUid = account && typeof account.uid === "string" ? account.uid : "";
@@ -215,7 +227,7 @@ async function getChurch(id) {
   return {
     id,
     name: name.trim(),
-    createdAt: createdAt || 0,
+    createdAt: typeof createdAt === "number" ? createdAt : 0,
     glossary: typeof glossary === "string" ? glossary : "",
     model: normalizeModel(model),
     accountUid,

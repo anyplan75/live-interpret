@@ -25,6 +25,27 @@ test("openai key file is not world-readable and session omits the key", () => {
   assert.equal(secrets.readSession(dir), null);
 });
 
+test("writeSession still succeeds when chmod throws (Windows-like)", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "live-interpret-secret-chmod-"));
+  const original = fs.chmodSync;
+  let chmodCalls = 0;
+  fs.chmodSync = () => {
+    chmodCalls += 1;
+    const err = new Error(`EACCES: permission denied, chmod '${dir}'`);
+    err.code = "EACCES";
+    throw err;
+  };
+  try {
+    secrets.writeSession(dir, { refreshToken: "refresh-token", email: "a@b.co", localId: "uid" });
+    assert.equal(secrets.readSession(dir).localId, "uid");
+    assert.equal(chmodCalls, 1);
+  } finally {
+    fs.chmodSync = original;
+  }
+  const secretsSrc = fs.readFileSync(path.join(__dirname, "../broadcast/lib/secrets.js"), "utf8");
+  assert.doesNotMatch(secretsSrc, /chmodSync\(path\.dirname/);
+});
+
 test("firebase requests attach the admin token only when signed in", () => {
   setIdToken("");
   assert.equal(withAuth("https://example.test/live.json"), "https://example.test/live.json");

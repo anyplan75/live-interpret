@@ -1875,8 +1875,13 @@ document.getElementById("churchSignIn").addEventListener("click", async () => {
       return;
     }
     if (auth.church) showChurch(auth.church);
-    await refreshKeyHint();
-    await loadChurch();
+    try {
+      await refreshKeyHint();
+      await loadChurch();
+    } catch (err) {
+      // 로그인 IPC는 성공했는데 설정·잔액 읽기만 실패한 경우, 로그인 카드로 되돌리지 않는다.
+      log(visibleError(err), "error");
+    }
     log("이 계정으로 로그인했습니다.");
   } catch (err) {
     msg.textContent = visibleError(err);

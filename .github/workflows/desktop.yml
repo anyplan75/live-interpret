@@ -78,12 +78,16 @@ jobs:
       - name: Build installer
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         run: npx electron-builder --${{ matrix.platform }} --${{ matrix.arch }} --publish never ${{ matrix.builder_args }}
+        env:
+          # afterPack bake-desktop-env.js 가 설치본 resources/.env 에 넣는다. 저장소 .env 는 없다.
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
 
       - name: Build installer and upload to draft release
         if: startsWith(github.ref, 'refs/tags/v')
         run: npx electron-builder --${{ matrix.platform }} --${{ matrix.arch }} --publish always ${{ matrix.builder_args }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
 
       - uses: actions/upload-artifact@v4
         with:
