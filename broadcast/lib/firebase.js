@@ -199,12 +199,24 @@ async function getAccountLink(uid) {
   return { churchId: row.churchId };
 }
 
+/** 관리자 전용 칸을 교회 계정이 못 읽어도 로그인·방송은 이어지게 한다. */
+async function getReadable(rel, fallback) {
+  try {
+    return await get(rel);
+  } catch (err) {
+    const text = err && err.message ? String(err.message) : "";
+    if (/firebase\s+401|permission denied/i.test(text)) return fallback;
+    throw err;
+  }
+}
+
 async function getChurch(id) {
   assertChurch(id);
+  // createdAt 규칙은 예전에 관리자만 읽기였고, 교회 계정 로그인 시 401 → 「저장할 권한이 없습니다」로 보였다.
   const [name, glossary, createdAt, active, model, account] = await Promise.all([
     get(`churches/${id}/name`),
     get(`churches/${id}/glossary`),
-    get(`churches/${id}/createdAt`),
+    getReadable(`churches/${id}/createdAt`, 0),
     get(`churches/${id}/active`),
     get(`churches/${id}/model`),
     get(`churches/${id}/account`),
@@ -215,7 +227,7 @@ async function getChurch(id) {
   return {
     id,
     name: name.trim(),
-    createdAt: createdAt || 0,
+    createdAt: typeof createdAt === "number" ? createdAt : 0,
     glossary: typeof glossary === "string" ? glossary : "",
     model: normalizeModel(model),
     accountUid,

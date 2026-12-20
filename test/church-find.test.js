@@ -93,7 +93,9 @@ test("admin page keeps both tab rows and an explicit region choice", () => {
   assert.equal(church.region[".write"], church.name[".write"]);
   assert.match(church.region[".write"], /admin\/uid/);
   assert.doesNotMatch(church.region[".write"], /account\/uid/);
-  assert.equal(church.region[".read"], church.createdAt[".read"]);
+  // createdAt은 교회 계정도 읽어 로그인 getChurch가 401 나지 않게 한다. region은 관리자만.
+  assert.match(church.createdAt[".read"], /account\/uid/);
+  assert.doesNotMatch(church.region[".read"], /account\/uid/);
   find.REGIONS.forEach((label) => {
     assert.match(church.region[".validate"], new RegExp(`'${label}'`));
   });

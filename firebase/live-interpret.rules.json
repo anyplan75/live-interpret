@@ -90,7 +90,7 @@
           ".write": "auth != null && auth.uid === root.child('live-interpret/admin/uid').val()"
         },
         "createdAt": {
-          ".read": "auth != null && auth.uid === root.child('live-interpret/admin/uid').val()",
+          ".read": "auth != null && (auth.uid === root.child('live-interpret/admin/uid').val() || auth.uid === root.child('live-interpret/churches').child($churchId).child('account/uid').val())",
           ".write": "auth != null && auth.uid === root.child('live-interpret/admin/uid').val()"
         },
         "region": {
