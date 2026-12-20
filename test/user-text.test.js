@@ -12,3 +12,9 @@ test("Firebase permission denied keeps the save-permission wording", () => {
   const text = userText('Firebase 401: {"error": "Permission denied"}');
   assert.match(text, /저장할 권한이 없습니다/);
 });
+
+test("Identity Toolkit empty-key denial is not the save-permission wording", () => {
+  const text = userText("Permission denied on the service.");
+  assert.match(text, /웹 접속 키/);
+  assert.doesNotMatch(text, /저장할 권한이 없습니다/);
+});

@@ -1085,7 +1085,14 @@ function registerIpc() {
   });
   ipcMain.handle("church:current", async () => {
     const church = await requireChurch();
-    const settings = await firebase.get(`churches/${church.id}/live/settings`);
+    // live/settings·preachers·billing 은 churches/{id} 부모 읽기(account/uid)에 묶여 있다.
+    // 로그인 직후 여기 401이 나도 로그인 자체는 유지되게, 칸마다 넘긴다.
+    let settings = null;
+    try {
+      settings = await firebase.get(`churches/${church.id}/live/settings`);
+    } catch (_) {
+      settings = null;
+    }
     const staged = stageSummary(church.id);
     let balanceKrw = 0;
     try {
@@ -1093,10 +1100,16 @@ function registerIpc() {
     } catch (_) {
       balanceKrw = 0;
     }
+    let preachers = [];
+    try {
+      preachers = await firebase.listPreachers(church.id);
+    } catch (_) {
+      preachers = [];
+    }
     return {
       church: publicChurch(church),
       style: catalog.styleFromSettings(settings),
-      preachers: await firebase.listPreachers(church.id),
+      preachers,
       bulletin: staged ? { fileName: staged.fileName, extracted: staged.extracted } : null,
       keyReady: Boolean(await cachePlatformKey()),
       balanceKrw,

@@ -74,15 +74,23 @@ async function bakeInto(context, opts = {}) {
     || (context.packager && context.packager.info && context.packager.info.projectDir)
     || path.join(__dirname, "..");
   const envFile = opts.envFile || findEnvFile(projectDir);
-  // 시험이 envText를 넘기면 .env 파일이 없어도 됩니다. Actions에 파일이 없을 때만 건너뜁니다.
-  if (!envFile && opts.envText == null) {
-    if (process.env.GITHUB_ACTIONS === "true") {
-      log("GitHub Actions 에는 .env 가 없어 설치 파일에 웹 접속 키를 넣지 않습니다.");
+  // 시험이 envText를 넘기면 .env 파일이 없어도 됩니다.
+  // Actions 에는 보통 .env 가 없으니, 워크플로 비밀 FIREBASE_API_KEY 를 받아서 넣습니다.
+  let envText = opts.envText;
+  if (envText == null && envFile) envText = fs.readFileSync(envFile, "utf8");
+  if (envText == null && process.env.GITHUB_ACTIONS === "true") {
+    const fromSecret = String(process.env.FIREBASE_API_KEY || "").trim();
+    if (fromSecret) {
+      envText = packagedEnvText(fromSecret);
+      log("GitHub Actions 비밀 FIREBASE_API_KEY 로 설치 파일에 웹 접속 키를 넣습니다.");
+    } else {
+      log("GitHub Actions 에 .env 와 FIREBASE_API_KEY 비밀이 없어 설치 파일에 웹 접속 키를 넣지 않습니다.");
       return "";
     }
+  }
+  if (envText == null) {
     throw new Error("FIREBASE_API_KEY 를 읽을 .env 가 없습니다. 비밀 파일에만 두고, 저장소에는 넣지 않습니다.");
   }
-  const envText = opts.envText != null ? opts.envText : fs.readFileSync(envFile, "utf8");
   const apiKey = parseEnvValue(envText, "FIREBASE_API_KEY").trim();
   if (!apiKey) {
     throw new Error("FIREBASE_API_KEY 가 비어 있습니다. .env 에 값을 넣은 뒤 설치 파일을 다시 만드세요.");
