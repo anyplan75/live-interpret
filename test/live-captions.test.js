@@ -74,3 +74,21 @@ test("mobile pages use the shared modules and drop sign-in and guide copy", () =
   for (const color of ["#121212", "#1E1E1E", "#FFFFFF", "#00D26A", "#FF4D4F"]) assert.match(css, new RegExp(color));
   assert.match(css, /safe-area-inset-bottom/);
 });
+
+test("broadcast tags subtitle rows with the spoken language and the mobile store pairs them", () => {
+  const { Pipeline } = require("../broadcast/lib/pipeline.js");
+  const { createSubtitleBoard } = require("../broadcast/lib/subtitle-board.js");
+  const decorate = (payload) => Pipeline.prototype.decoratePayload.call({ speaker: "", channelKey: "", sourceLang: "ko" }, payload);
+  const tagged = decorate({ _timestamp: 1, ko: { text: "안녕", id: 4, isFinal: true }, en: { text: "Hi", id: 4, isFinal: true } });
+  assert.equal(tagged.ko.src, "ko");
+  assert.equal(tagged.en.src, "ko");
+  const board = createSubtitleBoard();
+  const out = board.merge(tagged);
+  assert.equal(out.en.src, "ko");
+  const named = board.merge({ en: { text: "Hello", id: 5, isFinal: true, name: "Kim", channelKey: "d1", src: "ko" } });
+  assert.equal(named.en.lines.d1.src, "ko");
+  assert.equal(board.merge({ en: { text: "x", id: 6, src: "<bad>" } }).en.lines.main.src, undefined);
+  const store = captions.createCaptionStore({ lang: "en" });
+  store.ingest(out);
+  assert.equal(store.lines()[0].original, "안녕");
+});

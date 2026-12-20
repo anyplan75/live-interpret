@@ -37,12 +37,17 @@
     return Array.from(text).slice(0, 80).join("");
   }
 
-  /** 휴대폰이 연결 번호로 찾는 기록. 토큰과 장소 이름만 둡니다. */
-  function lectureJoinRecord(token, placeName) {
+  /**
+   * 휴대폰이 연결 번호로 찾는 기록. 토큰, 장소 이름, 자막을 읽을 계정 번호(church)만 둡니다.
+   * church 는 참여자 화면이 live/subtitles 를 읽을 때 씁니다. 비밀번호는 넣지 않습니다.
+   */
+  function lectureJoinRecord(token, placeName, churchId) {
     if (!validToken(token)) throw new Error("연결 토큰이 올바르지 않습니다.");
     const place = cleanPlaceName(placeName);
     const row = { token };
     if (place) row.placeName = place;
+    const church = String(churchId || "");
+    if (/^[\p{L}\p{N}_-]{1,64}$/u.test(church)) row.church = church;
     return row;
   }
 
@@ -119,8 +124,9 @@ function claimConnection(holderPeerId, peerId) {
     return `${parsed.origin}${parsed.pathname.replace(/\/$/, "")}`;
   }
 
+  /** 강연·회의 참여 주소. 새 QR 은 참여자 화면(/participant/)을 엽니다. 예전 /lecture/ 주소도 계속 읽습니다. */
   function lectureAppUrl(pagesBase) {
-    return `${publicBase(pagesBase)}/lecture/`;
+    return `${publicBase(pagesBase)}/participant/`;
   }
 
   /** 브라우저가 연결 번호로 신호 열쇠를 찾는 주소. 열쇠 값은 이 주소에 넣지 않는다. */
@@ -154,7 +160,7 @@ function claimConnection(holderPeerId, peerId) {
     if (parsed.host !== expected.host) return null;
     const root = expected.pathname.replace(/\/$/, "");
     const path = parsed.pathname.replace(/\/index\.html$/i, "").replace(/\/$/, "");
-    if (path !== `${root}/lecture` && path !== `${root}/phone-booth`) return null;
+    if (path !== `${root}/participant` && path !== `${root}/lecture` && path !== `${root}/phone-booth`) return null;
     const connectionId = normalizeConnectionId(parsed.searchParams.get("c"));
     const token = String(parsed.searchParams.get("s") || "");
     if (!connectionId || !validToken(token)) return null;

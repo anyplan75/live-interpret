@@ -182,10 +182,10 @@ https://anyplan75.github.io/live-interpret/admin.html
 직접 여는 주소 형태:
 
 ```text
-https://anyplan75.github.io/live-interpret/listen.html?church=교회아이디&lang=en
+https://anyplan75.github.io/live-interpret/viewer/?church=교회아이디&lang=en
 ```
 
-글자 크기는 A+ / A- 로 바꿉니다. 말하는 중인 문장은 흐리게, 확정된 문장은 진하게 표시됩니다.
+글자 크기·다크/라이트·원문 함께 보기는 위 「가」에서 바꿉니다. 말하는 중인 문장은 흐리게, 확정된 문장은 진하게 표시됩니다. 예전 `listen.html` 주소는 `/viewer/`로 넘어갑니다.
 
 ## OBS 오버레이
 
