@@ -266,8 +266,9 @@ async function refineProfile(opts) {
         Authorization: `Bearer ${opts.apiKey}`,
       },
       body: JSON.stringify({
-        model: opts.model || "gpt-4o-mini",
+        model: opts.model || "gpt-6-luna",
         temperature: 0.2,
+        reasoning_effort: "none",
         response_format: { type: "json_object" },
         messages: [{ role: "user", content: prompt }],
       }),

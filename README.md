@@ -54,7 +54,7 @@ npm start
 
 | 러너 | 결과 |
 | --- | --- |
-| `macos-14` (Apple Silicon) | `live-interpret-버전-mac-arm64.dmg`, `.zip`, `latest-mac.yml` |
+| `macos-15` (Apple Silicon) | `live-interpret-버전-mac-arm64.dmg`, `.zip`, `latest-mac.yml` |
 | `windows-latest` | `live-interpret-setup-버전-x64.exe` (NSIS), `latest.yml` |
 
 - PR과 수동 실행(workflow_dispatch)은 빌드만 하고 결과를 Actions 아티팩트로 올립니다.

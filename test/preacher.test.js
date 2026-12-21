@@ -25,7 +25,7 @@ test("preacher profile grows and feeds the next sermon", async () => {
 
   const refined = await refineProfile({
     apiKey: "sk-test",
-    model: "gpt-4o-mini",
+    model: "gpt-6-luna",
     profile: grown,
     lesson,
     fetchImpl: async () => ({

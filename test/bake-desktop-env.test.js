@@ -28,6 +28,32 @@ test("desktop package receives only the firebase web key", async () => {
     assert.equal(text.includes(other), false);
     assert.equal(logs.join("\n").includes(secret), false);
     assert.match(logs.join("\n"), /길이 24/);
+    assert.match(logs.join("\n"), /권한 600/);
+    if (process.platform !== "win32") {
+      assert.equal(fs.statSync(dest).mode & 0o777, 0o600);
+    }
+  } finally {
+    fs.rmSync(appOut, { recursive: true, force: true });
+  }
+});
+
+test("mas bake keeps world-readable env for App Store sandbox", async () => {
+  const secret = "mas-web-key-only";
+  const appOut = fs.mkdtempSync(path.join(os.tmpdir(), "li-bake-mas-"));
+  fs.mkdirSync(path.join(appOut, "실시간 통역시스템.app", "Contents"), { recursive: true });
+  const logs = [];
+  try {
+    const dest = await bake({
+      appOutDir: appOut,
+      electronPlatformName: "mas",
+    }, {
+      envText: `FIREBASE_API_KEY=${secret}\n`,
+      log: (message) => logs.push(message),
+    });
+    assert.match(logs.join("\n"), /권한 644/);
+    if (process.platform !== "win32") {
+      assert.equal(fs.statSync(dest).mode & 0o777, 0o644);
+    }
   } finally {
     fs.rmSync(appOut, { recursive: true, force: true });
   }

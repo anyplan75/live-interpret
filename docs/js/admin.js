@@ -426,7 +426,7 @@ function fillModel(model) {
     option.textContent = item.label;
     select.append(option);
   });
-  select.value = LI.catalog.isModelId(model) ? model : LI.catalog.defaultModel;
+  select.value = LI.catalog.normalizeModel(model);
 }
 
 function renderCompanyServices(kind, services) {

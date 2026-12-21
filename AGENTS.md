@@ -25,7 +25,8 @@ npm run web              # docs/ 를 http://127.0.0.1:8080 에서 확인
 - `.env`를 스테이징·커밋하지 않습니다. 커밋 전에 `git status`, `git ls-files`로 확인합니다.
 - `cheil`, `jifc` 경로를 만들거나 읽지 않습니다.
 - 경로를 바꾸면 `docs/js/catalog.js`의 `underRoot`를 통과하게 하고, `firebase/live-interpret.rules.json`을 맞춥니다. 규칙을 기존보다 느슨하게 하지 않습니다.
-- `docs/js/runtime-env.js`는 빈 객체만 커밋합니다. 웹 접속 키는 `docs/js/phone-firebase-env.js` 한 곳에만 둡니다.
+- `docs/js/runtime-env.js`와 `docs/js/phone-firebase-env.js`에는 웹 접속 키 값을 커밋하지 않습니다. 로컬은 `npm run web`(serve-web)이, GitHub Pages는 Cloud Function `webEnv`가 채웁니다.
+- 대면 통역 브라우저는 OpenAI 키를 읽거나 `api.openai.com`을 직접 호출하지 않습니다. `faceTurn` Cloud Function만 씁니다.
 - 강제 푸시와 태그 이동을 하지 않습니다.
 - 보라색 말풍선 아이콘과 Mac App Store 서명 설정(`build/entitlements*.plist`, 프로파일)은 안내서 5장을 읽기 전에는 바꾸지 않습니다.
 - 빌드 결과(`dist/`, `build/ios-phone/`, `EXE/`, `android/`)는 커밋하지 않습니다.
