@@ -139,8 +139,8 @@ test("one connection id stays on the first device until it leaves", () => {
   assert.match(lecture, /말하는 언어/);
   assert.match(lecture, /id="placeLine"/);
   assert.match(lecture, /placeName/);
-  assert.match(read("broadcast/renderer/room.html"), /id="placeLine"/);
-  assert.match(read("broadcast/renderer/room.js"), /session\.church|church\.name/);
+  assert.match(read("broadcast/renderer/studio.html"), /id="placeLine"/);
+  assert.match(read("broadcast/renderer/studio.js"), /session\.church|church\.name/);
   assert.match(read("docs/face/index.html"), /id="placeLine"/);
   assert.equal(org.cleanPlaceName("  은혜교회  ").length > 0, true);
   assert.deepEqual(org.lectureJoinRecord("a".repeat(32), "은혜교회"), {
@@ -1312,7 +1312,7 @@ test("the mac and the lecture page share one joined signal", async () => {
   const joined = rules["live-interpret"].phoneLinks.$token.peers.$peerId.joined;
   assert.match(joined[".write"], /'joined'/);
   assert.doesNotMatch(joined[".write"], /auth/);
-  const room = read("broadcast/renderer/room.js");
+  const room = read("broadcast/renderer/studio.js");
   assert.match(room, /연결중/);
   assert.match(room, /연결됨/);
 });

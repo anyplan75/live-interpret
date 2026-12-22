@@ -213,6 +213,9 @@ class Engine {
     this.inPrepaidTick = false;
     this.stopPromise = null;
     this.pendingStopReason = "";
+    this.paused = false;
+    this.pausedOpen = new Set();
+    this.pausedPipelines = [];
     this.ppHub = null;
     this.captionSourceMode = DEFAULT_CAPTION_SOURCE_MODE;
     this.ppHoldSec = Math.round(DEFAULT_HOLD_MS / 1000);
@@ -388,6 +391,7 @@ class Engine {
 
   liveRemaining() {
     if (!this.prepaid) return 0;
+    if (this.paused) return Math.max(0, this.prepaidBudget);
     const elapsed = Math.floor((Date.now() - this.prepaidAnchor) / 1000);
     return Math.max(0, this.prepaidBudget - elapsed);
   }
@@ -403,6 +407,7 @@ class Engine {
       type: "prepaid",
       remainingSeconds: remaining,
       running: !!this.running,
+      paused: !!this.paused,
       testPeriod: !!this.testPeriod,
       label: this.testPeriod ? "테스트 기간 · 시간 제한 없음" : (remaining > 0 ? cost.prepaidLabel(remaining) : "남은 시간 0:00"),
     });
@@ -445,7 +450,7 @@ class Engine {
   }
 
   async tickPrepaid() {
-    if (!this.running || !this.prepaid || !this.church) return;
+    if (!this.running || this.paused || !this.prepaid || !this.church) return;
     this.inPrepaidTick = true;
     try {
       if (this.testPeriod) {
@@ -874,6 +879,13 @@ class Engine {
       this.emitPhones();
       if (churchId) await this.syncSettings(churchId, this.outputs || []);
       return { index: i, on: false, charged: 0 };
+    }
+    if (this.running && this.paused) {
+      // 일시정지 중에는 켜 두기만 합니다. 추가 입력 요금과 인식은 재개할 때 setChannelOn을 다시 거칩니다.
+      this.channelRows[i].on = true;
+      this.notifyPhone(i, false);
+      this.emitPhones();
+      return { index: i, on: true, paused: true, charged: 0 };
     }
     let finishGate = null;
     if (this.running) {
@@ -1491,7 +1503,7 @@ class Engine {
    */
   hearPhoneLine(phoneId, text) {
     const body = String(text || "").replace(/\s+/g, " ").trim().slice(0, 400);
-    if (!body || !this.channelRows) return;
+    if (!body || !this.channelRows || this.paused) return;
     const resolved = this.resolvePhoneId(phoneId);
     let index = this.channelRows.findIndex((row) => row && row.source === "phone" && row.phoneId === resolved);
     if (index < 0) {
@@ -1535,7 +1547,7 @@ class Engine {
 
   /** 소리 막대만 움직이고 인식이 비어 있으면, 그 휴대폰 칸의 인식기를 열어 쌓아 둔 표본을 넣습니다. */
   wakePhoneRecognizer(index) {
-    if (!this.running || !this.channelRows) return;
+    if (!this.running || this.paused || !this.channelRows) return;
     const row = this.channelRows[index];
     if (!row || row.source !== "phone" || !row.phoneId) return;
     const session = this.channelSessions && this.channelSessions.get(index);
@@ -1731,6 +1743,7 @@ class Engine {
   }
 
   broadcastLive() {
+    if (this.running && this.paused) return true;
     if (!this.running || !this.channelSessions || !this.channelSessions.size) return false;
     for (const session of this.channelSessions.values()) {
       if (session && session.speech) return true;
@@ -1999,6 +2012,76 @@ class Engine {
     };
   }
 
+  channelPauseKey(row, index) {
+    return row && row.source === "phone" && row.phoneId ? `p:${row.phoneId}` : `d:${index}`;
+  }
+
+  /** 방송·휴대폰 연결·자막링크는 그대로 두고, 인식(STT)과 선불 시계만 멈춥니다. */
+  async pause() {
+    if (!this.running) throw new Error("방송 중일 때만 일시정지할 수 있습니다.");
+    if (this.paused) return { paused: true };
+    await this.enqueuePrepaid(async () => {
+      this.stopPrepaidTimer();
+      const remaining = this.liveRemaining();
+      this.paused = true;
+      if (!this.prepaid) return;
+      this.prepaid = { ...this.prepaid, remainingSeconds: remaining };
+      this.prepaidBudget = remaining;
+      this.prepaidAnchor = Date.now();
+      if (this.church && !this.testPeriod) {
+        await this.writePrepaid(this.church.id, this.prepaid);
+        this.prepaidLastSaved = remaining;
+      }
+    });
+    this.pausedOpen = new Set();
+    if (!this.pausedPipelines) this.pausedPipelines = [];
+    for (const index of [...this.channelSessions.keys()]) {
+      this.pausedOpen.add(this.channelPauseKey(this.channelRows[index], index));
+      const session = this.channelSessions.get(index);
+      if (session && session.pipeline) this.pausedPipelines.push(session.pipeline);
+      await this.closeChannel(index);
+      this.notifyPhone(index, false);
+    }
+    this.emitPrepaid();
+    this.emitPhones();
+    this.emit({ type: "pause", paused: true });
+    this.emit({ type: "log", level: "info", text: "일시정지했습니다. 인식과 남은 시간 차감을 멈췄습니다." });
+    return { paused: true };
+  }
+
+  async resume() {
+    if (!this.running || !this.paused) return { paused: false };
+    await this.enqueuePrepaid(async () => {
+      this.paused = false;
+      this.prepaidAnchor = Date.now();
+    });
+    this.startPrepaidTimer();
+    const churchId = this.church && this.church.id ? this.church.id : "";
+    const rows = this.channelRows || [];
+    for (let index = 0; index < rows.length; index += 1) {
+      const row = rows[index];
+      if (!row || !row.on || this.channelSessions.has(index)) continue;
+      try {
+        if (this.pausedOpen.has(this.channelPauseKey(row, index))) {
+          await this.openChannel(index);
+          this.notifyPhone(index, true);
+        } else {
+          // 일시정지 중 새로 켠 입력은 원래 켜기 경로로 열어 추가 입력 요금 규칙을 그대로 탑니다.
+          row.on = false;
+          await this.setChannelOn(churchId, index, true);
+        }
+      } catch (err) {
+        this.emit({ type: "log", level: "error", text: `${this.channelFeeLabel(index)}을 다시 열지 못했습니다: ${userText(err)}` });
+      }
+    }
+    this.pausedOpen = new Set();
+    this.emitPrepaid();
+    this.emitPhones();
+    this.emit({ type: "pause", paused: false });
+    this.emit({ type: "log", level: "info", text: "다시 시작했습니다." });
+    return { paused: false };
+  }
+
   flushUsage(force, preset) {
     if (!this.usage || !this.church) return null;
     const record = preset || this.usage.record(this.sessionModel);
@@ -2067,7 +2150,11 @@ class Engine {
     try { await this.freezePrepaid(); } catch (err) {
       this.emit({ type: "log", level: "error", text: `남은 시간 저장 실패: ${userText(err)}` });
     }
+    this.paused = false;
+    this.pausedOpen = new Set();
     const pipelines = [...this.channelSessions.values()].map((row) => row.pipeline).filter(Boolean);
+    pipelines.push(...(this.pausedPipelines || []));
+    this.pausedPipelines = [];
     if (!pipelines.length && this.pipeline) pipelines.push(this.pipeline);
     await this.closeAllChannels();
     this.speech = null;
