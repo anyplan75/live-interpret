@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#121212">
+  <title>실시간 통역</title>
+  <link rel="stylesheet" href="../css/mobile.css?v=20261221a">
+</head>
+<body>
+  <header class="topbar" id="liveTop" hidden>
+    <div class="left">
+      <span class="live-dot" id="linkDot" aria-label="연결 상태"></span>
+      <button type="button" class="icon-btn name-chip" id="editBtn" aria-label="이름·언어 수정"></button>
+    </div>
+    <span></span>
+    <div class="right">
+      <button type="button" class="icon-btn" id="hearBtn" aria-pressed="false" aria-label="상대방 음성 듣기">
+        <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 10v4h4l5 4V6L7 10H3zm13.5 2a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg>
+      </button>
+      <button type="button" class="icon-btn danger" id="leaveBtn">나가기</button>
+    </div>
+  </header>
+  <div class="recover" id="recover" role="status" hidden>연결 복구 중...</div>
+
+  <section class="entry" id="entry">
+    <form class="card" id="entryForm" novalidate>
+      <div id="numberRow" hidden>
+        <label for="connectionNumber">연결 번호</label>
+        <input id="connectionNumber" maxlength="11" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="6자리" style="width:100%">
+      </div>
+      <label for="name">이름</label>
+      <input id="name" maxlength="40" autocomplete="name" enterkeyhint="next" required>
+      <label for="spoken">말하는 언어</label>
+      <select id="spoken" required></select>
+      <label for="view">볼 자막 언어</label>
+      <select id="view" required></select>
+      <label class="switch-row" id="origRow" hidden>원문 작게 함께 보기 <input type="checkbox" id="origToggle"></label>
+      <button type="submit" class="primary" id="enterBtn">입장</button>
+      <button type="button" class="ghost" id="cancelEdit" hidden>취소</button>
+      <p class="form-msg" id="formMsg" role="alert"></p>
+    </form>
+  </section>
+
+  <main class="stage" id="stage" aria-live="polite" hidden><p class="waiting">자막을 기다리는 중...</p></main>
+  <button type="button" class="to-latest" id="toLatest" hidden>↓ 최신</button>
+
+  <footer class="mic-bar" id="micBar" hidden>
+    <button type="button" class="mic-btn" id="micBtn" aria-pressed="false" disabled>
+      <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>
+      <span id="micLabel">마이크</span>
+    </button>
+    <div class="mic-state" id="micState"></div>
+    <div class="seg" id="modeSeg" aria-label="마이크 방식">
+      <button type="button" data-mode="ptt">누르고 말하기</button>
+      <button type="button" data-mode="toggle">켜고 끄기</button>
+    </div>
+  </footer>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script src="../js/languages.js?v=20261221a"></script>
+  <script src="../js/runtime-env.js?v=20261221a"></script>
+  <script src="../js/catalog.js?v=20261221a"></script>
+  <script src="../js/org-services.js?v=20261221a"></script>
+  <script src="../js/db.js?v=20261221a"></script>
+  <script src="../js/viewer.js?v=20261221a"></script>
+  <script src="../js/pcm-browser.js?v=20261221a"></script>
+  <script src="../js/mic-link.js?v=20261221a"></script>
+  <script src="../js/tts.js?v=20261221a"></script>
+  <script src="../js/live-captions.js?v=20261221a"></script>
+  <script src="../js/mobile-shell.js?v=20261221a"></script>
+  <script>
+    (function () {
+      const shell = LI.mobileShell;
+      const org = LI.orgServices;
+      const esc = shell.escapeHtml;
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        entry: $("entry"), form: $("entryForm"), numberRow: $("numberRow"), number: $("connectionNumber"),
+        name: $("name"), spoken: $("spoken"), view: $("view"), origRow: $("origRow"), orig: $("origToggle"),
+        enter: $("enterBtn"), cancel: $("cancelEdit"), msg: $("formMsg"),
+        top: $("liveTop"), dot: $("linkDot"), edit: $("editBtn"), hear: $("hearBtn"), leave: $("leaveBtn"),
+        stage: $("stage"), micBar: $("micBar"), mic: $("micBtn"), micLabel: $("micLabel"), micState: $("micState"),
+        modeSeg: $("modeSeg"),
+      };
+      const banner = shell.createBanner($("recover"));
+      const follow = shell.followLatest(els.stage, $("toLatest"));
+      const pref = (name, fallback) => shell.readPref(`li_participant_${name}`, fallback);
+      const save = (name, value) => shell.writePref(`li_participant_${name}`, value);
+      const me = { name: "", spoken: "", view: "", phoneId: "" };
+      const state = {
+        slot: readSlot(),
+        churchId: LI.catalog.churchIdFromQuery(location.search),
+        mode: pref("mode", "ptt") === "toggle" ? "toggle" : "ptt",
+        orig: pref("orig", "0") === "1",
+        micOn: false,
+        linkOk: false,
+        dbOk: true,
+        editing: false,
+      };
+      let audioContext = null;
+      let link = null;
+      let hearing = null;
+      let pendingLines = [];
+      let unsubs = [];
+      const store = LI.liveCaptions.createCaptionStore({ lang: "en", maxLines: 80 });
+      const tts = LI.tts.createSpeechQueue({ onState: paintHear });
+
+      shell.holdWakeLock();
+
+      function readSlot() {
+        const q = new URLSearchParams(location.search);
+        const connectionId = org.normalizeConnectionId(q.get("c"));
+        const token = String(q.get("s") || "").trim().toLowerCase();
+        if (!connectionId || !org.validToken(token)) return null;
+        return { connectionId, token };
+      }
+
+      function fillLangs(selectEl, selected, allowed) {
+        return LI.viewer.fillLangSelect(selectEl, selected, allowed);
+      }
+
+      function sayForm(text) { els.msg.textContent = text || ""; }
+      function sayMic(text) { els.micState.textContent = text || ""; }
+
+      function paintDot() {
+        const ok = state.linkOk && state.dbOk;
+        els.dot.classList.toggle("on", ok);
+        els.dot.classList.toggle("warn", !ok && !!link);
+      }
+
+      function paintHear(s) {
+        const now = s || tts.state();
+        els.hear.classList.toggle("on", now.enabled);
+        els.hear.classList.toggle("speaking", now.enabled && now.speaking);
+        els.hear.setAttribute("aria-pressed", now.enabled ? "true" : "false");
+      }
+
+      function paintMic() {
+        els.mic.classList.toggle("on", state.micOn);
+        els.mic.setAttribute("aria-pressed", state.micOn ? "true" : "false");
+        els.micLabel.textContent = state.micOn ? "말하는 중" : "마이크";
+        if (!state.micOn) els.mic.style.setProperty("--level", "0");
+        els.modeSeg.querySelectorAll("button").forEach((btn) => {
+          btn.setAttribute("aria-pressed", btn.dataset.mode === state.mode ? "true" : "false");
+        });
+        if (!link) return;
+        if (state.micOn) sayMic("");
+        else sayMic(state.mode === "ptt" ? "누르고 있는 동안 말합니다" : "눌러서 마이크를 켭니다");
+      }
+
+      function showLive(on) {
+        els.entry.hidden = on;
+        els.top.hidden = !on;
+        els.stage.hidden = !on;
+        els.micBar.hidden = !on;
+      }
+
+      function showForm(editing) {
+        state.editing = editing;
+        els.numberRow.hidden = editing || !!state.slot;
+        els.origRow.hidden = !editing;
+        els.cancel.hidden = !editing;
+        els.enter.textContent = editing ? "저장" : "입장";
+        els.orig.checked = state.orig;
+        sayForm("");
+        els.entry.hidden = false;
+        els.top.hidden = true;
+        els.stage.hidden = true;
+        els.micBar.hidden = true;
+      }
+
+      function applyLook() {
+        const meta = LI.catalog.langByCode[me.view];
+        const profile = Object.assign({ fontSize: 24, lineHeight: 1.6, letterSpacing: "-0.01em", wordBreak: "keep-all", fontWeight: 600 },
+          (meta && meta.readability) || {});
+        const root = document.documentElement;
+        root.style.setProperty("--cap-size", `${Math.round(profile.fontSize * 0.85)}px`);
+        root.style.setProperty("--cap-line", String(profile.lineHeight));
+        root.style.setProperty("--cap-spacing", profile.letterSpacing);
+        root.style.setProperty("--cap-break", profile.wordBreak);
+        root.style.setProperty("--cap-weight", String(profile.fontWeight));
+        root.style.setProperty("--cap-family", LI.viewer.useSubtitleFont(undefined, me.view));
+        els.stage.lang = me.view;
+        els.edit.textContent = `${me.name} · ${(meta && meta.flag) || ""}`.trim();
+      }
+
+      function render() {
+        const lines = store.lines();
+        if (!lines.length) {
+          const text = state.churchId ? "자막을 기다리는 중..." : "자막 연결 정보가 없습니다.";
+          els.stage.innerHTML = `<p class="waiting">${esc(text)}</p>`;
+          return;
+        }
+        els.stage.innerHTML = lines.map((line) => {
+          const mine = LI.liveCaptions.isOwnLine(line, me);
+          const who = !mine && line.name ? `<div class="who">${esc(line.name)}</div>` : "";
+          const orig = state.orig && line.original && line.original !== line.text
+            ? `<div class="cap-orig">${esc(line.original)}</div>` : "";
+          const cls = `bubble${mine ? " mine" : ""}${line.isFinal ? "" : " interim"}`;
+          return `<div class="${cls}">${who}<div class="cap-text">${esc(line.text)}</div>${orig}</div>`;
+        }).join("");
+        follow.afterRender();
+      }
+
+      function othersFinal() {
+        return store.lines()
+          .filter((line) => line.isFinal && !LI.liveCaptions.isOwnLine(line, me))
+          .map((line) => ({ key: `${me.view}|${line.key}|${line.id ? "" : line.text}`, text: line.text, lang: me.view }));
+      }
+
+      function onPayload(payload) {
+        if (!store.ingest(payload)) return;
+        render();
+        othersFinal().forEach((item) => tts.enqueue(item));
+      }
+
+      function watchCaptions() {
+        unsubs.forEach((off) => off());
+        unsubs = [];
+        if (!state.churchId) return;
+        LI.db.useChurch(state.churchId);
+        LI.db.init().then(() => {
+          unsubs.push(LI.db.onValue("subtitles", onPayload));
+          unsubs.push(LI.db.onValue("settings", (settings) => {
+            const chosen = fillLangs(els.view, me.view || els.view.value, LI.viewer.activeLangCodesFromSettings(settings));
+            if (me.view && chosen !== me.view) setView(chosen);
+          }));
+          unsubs.push(shell.watchFirebase((on) => {
+            state.dbOk = on;
+            banner.set("firebase", !on);
+            paintDot();
+          }));
+        }).catch(() => banner.set("firebase", true));
+      }
+
+      function setView(code) {
+        me.view = code;
+        save("view", code);
+        store.setLang(code);
+        tts.setLang(code);
+        tts.markSeen(othersFinal());
+        applyLook();
+        render();
+      }
+
+      // 브라우저가 말을 글로 바꿔 송출 컴퓨터로 보냅니다(강연·회의 화면과 같은 방식).
+      function endHearing() {
+        const rec = hearing;
+        hearing = null;
+        if (!rec) return;
+        rec.onend = null;
+        try { rec.stop(); } catch (_) { /* 이미 멈춘 인식은 무시합니다 */ }
+      }
+
+      function deliverLine(text) {
+        const body = String(text || "").replace(/\s+/g, " ").trim();
+        if (!body) return;
+        if (link && typeof link.sendLine === "function" && link.sendLine(body)) return;
+        pendingLines.push(body);
+        if (pendingLines.length > 8) pendingLines.shift();
+      }
+
+      function beginHearing() {
+        endHearing();
+        const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!Ctor) return;
+        const rec = new Ctor();
+        rec.lang = LI.tts.localeFor(me.spoken);
+        rec.continuous = true;
+        rec.interimResults = false;
+        rec.onresult = (event) => {
+          for (let i = event.resultIndex; i < event.results.length; i += 1) {
+            if (event.results[i].isFinal) deliverLine(event.results[i][0] && event.results[i][0].transcript);
+          }
+        };
+        rec.onend = () => {
+          if (hearing !== rec) return;
+          try { rec.start(); } catch (_) { /* 다음 말이 있으면 다시 엽니다 */ }
+        };
+        try { rec.start(); } catch (_) { return; }
+        hearing = rec;
+      }
+
+      function micOn() {
+        if (!link || state.micOn) return;
+        state.micOn = true;
+        tts.pause();
+        link.setPaused(false);
+        if (typeof link.hold === "function") link.hold();
+        beginHearing();
+        paintMic();
+      }
+
+      function micOff() {
+        if (!state.micOn) return;
+        state.micOn = false;
+        if (link) link.setPaused(true);
+        endHearing();
+        tts.resume();
+        paintMic();
+      }
+
+      function onLinkStatus(text) {
+        if (text === "연결되었습니다.") {
+          state.linkOk = true;
+          banner.set("mic", false);
+          els.mic.disabled = false;
+          const queued = pendingLines.splice(0);
+          queued.forEach(deliverLine);
+        } else if (/끊겼습니다/.test(text)) {
+          state.linkOk = false;
+          banner.set("mic", true);
+        } else if (/연결하는 중/.test(text)) {
+          state.linkOk = false;
+        } else if (text) {
+          sayMic(text);
+        }
+        paintDot();
+        paintMic();
+      }
+
+      function closeLink() {
+        micOff();
+        endHearing();
+        pendingLines = [];
+        if (link) link.stop();
+        link = null;
+        state.linkOk = false;
+        me.phoneId = "";
+        banner.set("mic", false);
+        els.mic.disabled = true;
+      }
+
+      async function openLink() {
+        closeLink();
+        sayMic("연결하는 중...");
+        let current = null;
+        current = await LI.micLink.open({
+          databaseURL: LI.catalog.firebase.databaseURL,
+          rootPath: LI.catalog.firebase.rootPath,
+          token: state.slot.token,
+          connectionId: state.slot.connectionId,
+          name: me.name,
+          spoken: me.spoken,
+          role: "lecture",
+          audioContext,
+          onStatus: onLinkStatus,
+          onLevel(width) {
+            if (state.micOn) els.mic.style.setProperty("--level", String(Math.min(1, width / 100)));
+          },
+          onJson(message) {
+            if (!message) return;
+            if (message.type === "joined" && message.phoneId) {
+              me.phoneId = String(message.phoneId);
+              render();
+            }
+            if (message.type === "error" && current) {
+              current.stop();
+              if (link === current) link = null;
+              current = null;
+              state.linkOk = false;
+              els.mic.disabled = true;
+              paintDot();
+            }
+          },
+        });
+        current.setPaused(true);
+        link = current;
+        if (current.joined) onLinkStatus("연결되었습니다.");
+        paintMic();
+      }
+
+      async function readJoinRecord(connectionId) {
+        const url = org.lectureJoinRecordUrl(LI.catalog.firebase.databaseURL, LI.catalog.firebase.rootPath, connectionId);
+        const res = await fetch(url, { cache: "no-store" });
+        const body = res.ok ? await res.json() : null;
+        if (!state.churchId && body && LI.catalog.isChurchId(body.church)) state.churchId = body.church;
+        return body;
+      }
+
+      async function lookupNumber() {
+        const id = org.normalizeConnectionId(els.number.value);
+        if (!id) throw new Error("연결 번호 6자리를 확인해 주세요.");
+        const body = await readJoinRecord(id);
+        const token = body && typeof body.token === "string" ? body.token : "";
+        if (!org.validToken(token)) throw new Error("이 연결 번호를 찾지 못했습니다.");
+        return { connectionId: id, token };
+      }
+
+      // QR 주소에는 계정 번호가 없어서, 연결 번호 기록(lectureJoins)의 church 로 자막 위치를 찾습니다.
+      const churchReady = state.churchId || !state.slot
+        ? Promise.resolve()
+        : readJoinRecord(state.slot.connectionId).catch(() => null);
+
+      els.form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const name = org.cleanName(els.name.value);
+        const spoken = els.spoken.value;
+        const view = els.view.value;
+        if (!name) return sayForm("이름을 입력해 주세요.");
+        if (!LI.catalog.langByCode[spoken] || !LI.catalog.langByCode[view]) return sayForm("언어를 골라 주세요.");
+        const secure = window.isSecureContext === true;
+        if (!secure || !navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+          return sayForm("이 주소에서는 마이크를 열 수 없습니다.");
+        }
+        // 아이폰·안드로이드는 이 탭 안에서 소리 장치를 열어야 합니다. 기다리는 일보다 먼저 엽니다.
+        if (!audioContext) {
+          try { audioContext = new (window.AudioContext || window.webkitAudioContext)(); } catch (_) { audioContext = null; }
+        }
+        if (audioContext) audioContext.resume().catch(() => {});
+        if (pref("hear", "0") === "1" && !tts.isEnabled()) tts.enable();
+
+        const wasEditing = state.editing;
+        const needLink = !wasEditing || name !== me.name || spoken !== me.spoken || !link;
+        save("name", name);
+        save("spoken", spoken);
+        state.orig = els.orig.checked;
+        save("orig", state.orig ? "1" : "0");
+        els.enter.disabled = true;
+        try {
+          if (!state.slot) state.slot = await lookupNumber();
+          else await churchReady;
+          me.name = name;
+          me.spoken = spoken;
+          setView(view);
+          showLive(true);
+          if (!unsubs.length) watchCaptions();
+          if (needLink) await openLink();
+        } catch (err) {
+          const code = err && err.name;
+          showForm(wasEditing);
+          if (code === "NotAllowedError" || code === "PermissionDeniedError") sayForm("마이크 권한을 허용해 주세요.");
+          else sayForm(err && err.message ? err.message : "입장하지 못했습니다. 다시 시도해 주세요.");
+        } finally {
+          els.enter.disabled = false;
+        }
+      });
+
+      els.cancel.addEventListener("click", () => {
+        if (!link) return;
+        showLive(true);
+      });
+
+      els.edit.addEventListener("click", () => {
+        micOff();
+        els.name.value = me.name;
+        els.spoken.value = me.spoken;
+        els.view.value = me.view;
+        showForm(true);
+      });
+
+      els.leave.addEventListener("click", () => {
+        closeLink();
+        tts.disable();
+        unsubs.forEach((off) => off());
+        unsubs = [];
+        store.clear();
+        showForm(false);
+      });
+
+      els.hear.addEventListener("click", async () => {
+        if (tts.isEnabled()) tts.disable();
+        else {
+          tts.markSeen(othersFinal());
+          await tts.enable();
+          if (state.micOn) tts.pause();
+        }
+        save("hear", tts.isEnabled() ? "1" : "0");
+        paintHear();
+      });
+
+      els.modeSeg.addEventListener("click", (event) => {
+        const btn = event.target.closest("button[data-mode]");
+        if (!btn) return;
+        micOff();
+        state.mode = btn.dataset.mode === "toggle" ? "toggle" : "ptt";
+        save("mode", state.mode);
+        paintMic();
+      });
+
+      els.mic.addEventListener("pointerdown", (event) => {
+        if (state.mode !== "ptt" || els.mic.disabled) return;
+        event.preventDefault();
+        try { els.mic.setPointerCapture(event.pointerId); } catch (_) { /* 손가락 추적이 안 돼도 떼면 꺼집니다 */ }
+        micOn();
+      });
+      ["pointerup", "pointercancel", "lostpointercapture"].forEach((type) => {
+        els.mic.addEventListener(type, () => { if (state.mode === "ptt") micOff(); });
+      });
+      els.mic.addEventListener("click", () => {
+        if (state.mode !== "toggle") return;
+        if (state.micOn) micOff();
+        else micOn();
+      });
+      els.mic.addEventListener("contextmenu", (event) => event.preventDefault());
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden" && state.mode === "ptt") micOff();
+        if (link && typeof link.hold === "function") link.hold();
+      });
+
+      const all = LI.catalog.languages.map((lang) => lang.code);
+      fillLangs(els.spoken, pref("spoken", "ko"), all);
+      fillLangs(els.view, new URLSearchParams(location.search).get("lang") || pref("view", "en"), all);
+      els.name.value = pref("name", "");
+      showForm(false);
+      paintMic();
+      paintHear();
+      if (!tts.supported) els.hear.disabled = true;
+      churchReady.then(() => {
+        if (!state.churchId) return;
+        LI.db.useChurch(state.churchId);
+        LI.db.init().then(() => {
+          const off = LI.db.onValue("settings", (settings) => {
+            if (!els.entry.hidden) fillLangs(els.view, els.view.value, LI.viewer.activeLangCodesFromSettings(settings));
+          });
+          window.addEventListener("pagehide", off, { once: true });
+        }).catch(() => {});
+      });
+    })();
+  </script>
+</body>
+</html>

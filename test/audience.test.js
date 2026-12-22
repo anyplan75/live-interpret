@@ -34,15 +34,14 @@ test("web audience cap stays separate from phone inputs", () => {
 });
 
 test("listen and desk expose stable browser TTS and audience copy", () => {
-  const listen = fs.readFileSync(path.join(__dirname, "..", "docs/listen.html"), "utf8");
+  const listen = fs.readFileSync(path.join(__dirname, "..", "docs/viewer/index.html"), "utf8");
   const desk = fs.readFileSync(path.join(__dirname, "..", "docs/desk/index.html"), "utf8");
-  const viewer = fs.readFileSync(path.join(__dirname, "..", "docs/js/viewer.js"), "utf8");
   const rules = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "firebase/live-interpret.rules.json"), "utf8"));
   const envExample = fs.readFileSync(path.join(__dirname, "..", ".env.example"), "utf8");
   assert.match(listen, /audience\.js/);
-  assert.match(listen, /createLineSpeaker/);
-  assert.match(listen, /MAX_WEB_AUDIENCE/);
-  assert.match(viewer, /pickVoice|startKeepAlive|engine: "browser"/);
+  assert.match(listen, /createSpeechQueue/);
+  assert.match(listen, /onBlocked/);
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "docs/js/tts.js"), "utf8"), /pickVoice/);
   assert.match(desk, /audienceCountLine/);
   assert.match(desk, /audience\.js/);
   assert.match(desk, /3,000|3000/);

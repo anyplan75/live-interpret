@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>실시간 통역시스템</title>
+  <link rel="stylesheet" href="studio.css">
+</head>
+<body>
+  <section class="signin" id="signInCard">
+    <form class="signin-card" id="signInForm">
+      <h1>실시간 통역시스템</h1>
+      <label for="email">이메일</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">비밀번호</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button type="submit" class="primary" id="signIn">로그인</button>
+      <p class="msg" id="signInMsg"></p>
+    </form>
+  </section>
+
+  <div class="app" id="studio" hidden>
+    <header class="top">
+      <div class="seg presets" id="presets" role="group" aria-label="모드">
+        <button type="button" data-kind="강연">강연</button>
+        <button type="button" data-kind="예배">예배</button>
+        <button type="button" data-kind="회의">회의</button>
+      </div>
+      <div class="place" id="placeLine">계정</div>
+      <div class="money">
+        <span class="money-item"><small>잔액</small><b id="balance">0원</b></span>
+        <span class="money-item"><small>남은 시간</small><b id="remaining">-</b></span>
+        <span class="money-item"><small>이번</small><b id="sessionCost">0원</b></span>
+        <span class="badge" id="badge">대기</span>
+      </div>
+      <div class="actions">
+        <button type="button" class="ghost" id="openShare">QR · OBS</button>
+        <button type="button" class="ghost" id="openSettings">설정</button>
+        <button type="button" class="pause" id="pause" disabled>일시정지</button>
+        <button type="button" class="go" id="startStop">시작</button>
+      </div>
+    </header>
+
+    <aside class="col left">
+      <div class="col-head">
+        <h2>입력</h2>
+        <select id="device" aria-label="입력 장치"></select>
+        <button type="button" class="icon" id="reloadDevices" title="장치 새로고침" aria-label="장치 새로고침">↻</button>
+      </div>
+      <div class="channel-list" id="channels"></div>
+      <div class="add-wrap">
+        <div class="menu" id="addMenu" hidden></div>
+        <button type="button" class="ghost wide" id="addInput">+ 마이크/폰 추가</button>
+      </div>
+    </aside>
+
+    <main class="col center">
+      <div class="col-head">
+        <h2>원문 · 교정</h2>
+        <span class="muted" id="gapLine"></span>
+        <label class="toggle"><input type="checkbox" id="follow" checked> 자동 스크롤</label>
+      </div>
+      <div class="transcript" id="transcript"></div>
+      <div class="live-line" id="liveLine"></div>
+    </main>
+
+    <aside class="col right">
+      <div class="col-head tabs-head">
+        <div class="tabs" id="langTabs" role="tablist" aria-label="번역 언어"></div>
+        <button type="button" class="icon" id="addLang" title="언어 추가" aria-label="언어 추가">+</button>
+      </div>
+      <div class="preview" id="preview"></div>
+      <div class="right-foot">
+        <span class="muted" id="previewLang"></span>
+        <label class="toggle"><input type="checkbox" id="ttsOn"> TTS</label>
+      </div>
+    </aside>
+
+    <div class="toast" id="toast" hidden></div>
+  </div>
+
+  <dialog class="modal" id="shareModal">
+    <div class="modal-head"><h2>QR · OBS</h2><button type="button" class="icon" data-close>✕</button></div>
+    <div class="share-grid">
+      <article class="qr-card">
+        <h3>자막링크</h3>
+        <img id="audienceQr" alt="자막링크 QR">
+        <p class="url" id="audienceUrl"></p>
+        <div class="row" id="audienceActions"></div>
+      </article>
+      <article class="qr-card">
+        <h3>참여자 마이크</h3>
+        <img id="joinQr" alt="참여자 QR">
+        <p class="url" id="joinCode"></p>
+        <div class="row" id="joinActions"></div>
+      </article>
+    </div>
+    <details class="advanced">
+      <summary>고급 · 언어별 주소와 OBS</summary>
+      <div class="link-table" id="linkTable"></div>
+    </details>
+    <p class="msg" id="shareMsg"></p>
+  </dialog>
+
+  <dialog class="modal wide" id="settingsModal">
+    <div class="modal-head"><h2>설정</h2><button type="button" class="icon" data-close>✕</button></div>
+    <div class="settings">
+      <nav class="settings-nav" id="settingsNav">
+        <button type="button" class="on" data-pane="run">진행</button>
+        <button type="button" data-pane="glossary">용어집</button>
+        <button type="button" data-pane="speech">말투·교정</button>
+        <button type="button" data-pane="material">기초자료</button>
+        <button type="button" data-pane="obs">OBS 디자인</button>
+        <button type="button" data-pane="tts">TTS</button>
+        <button type="button" data-pane="account">계정·충전</button>
+      </nav>
+      <div class="settings-body">
+        <section class="pane" data-pane="run">
+          <label for="preacherName" id="roleNameLabel">이름</label>
+          <div class="row">
+            <input id="preacherName" maxlength="40" placeholder="자막에 보일 이름">
+            <button type="button" class="ghost" id="loadProfile">불러오기</button>
+            <button type="button" id="saveProfile">이름별 저장</button>
+          </div>
+          <label class="toggle"><input id="showName" type="checkbox" checked> 이름을 자막에 표시</label>
+          <label>인식 감도</label>
+          <div class="seg" id="sensitivity">
+            <button type="button" data-sense="high">높음</button>
+            <button type="button" data-sense="normal" class="on">보통</button>
+            <button type="button" data-sense="low">낮음</button>
+          </div>
+          <label>자막 입력 우선</label>
+          <div class="seg" id="captionSourceMode">
+            <button type="button" data-caption-source="hybrid_pp_priority" class="on">하이브리드</button>
+            <button type="button" data-caption-source="pp_priority">슬라이드</button>
+            <button type="button" data-caption-source="mic_priority">마이크</button>
+          </div>
+          <label class="toggle"><input id="ppStripLabels" type="checkbox" checked> 슬라이드 구역 표시 지우기</label>
+          <label for="ppHoldSec">자막 유지 (초)</label>
+          <input id="ppHoldSec" type="number" min="1" max="30" step="1" value="4">
+          <label>기록 폴더</label>
+          <div class="row">
+            <span class="muted grow" id="folderLine">고르지 않음</span>
+            <button type="button" class="ghost" id="pickFolder">폴더 고르기</button>
+          </div>
+          <label>모드 프리셋</label>
+          <div class="row">
+            <span class="muted grow" id="presetLine">모드를 고르세요</span>
+            <button type="button" class="ghost" id="savePreset">지금 값을 이 모드에 저장</button>
+          </div>
+          <p class="msg" id="runMsg"></p>
+        </section>
+
+        <section class="pane" data-pane="glossary" hidden>
+          <textarea id="glossaryText" rows="16" maxlength="12000" placeholder="- 열방 (열반 X)"></textarea>
+          <div class="row">
+            <button type="button" id="saveGlossary">저장</button>
+            <button type="button" class="ghost" id="resetGlossary">기본으로</button>
+          </div>
+          <p class="msg" id="glossaryMsg"></p>
+        </section>
+
+        <section class="pane" data-pane="speech" hidden>
+          <div class="seg" id="speechTabs">
+            <button type="button" class="on" data-speech-tab="traits">말투</button>
+            <button type="button" data-speech-tab="fixes">교정</button>
+            <button type="button" data-speech-tab="terms">용어</button>
+          </div>
+          <div class="speech-frame" data-speech-panel="traits"><div id="traitsList"></div></div>
+          <div class="speech-frame" data-speech-panel="fixes" hidden><div id="fixesList"></div></div>
+          <div class="speech-frame" data-speech-panel="terms" hidden><div id="termsList"></div></div>
+        </section>
+
+        <section class="pane" data-pane="material" hidden>
+          <div class="material-slots" id="materialSlots"></div>
+          <ul class="material-log" id="materialLog"></ul>
+          <p class="msg" id="materialMsg"></p>
+        </section>
+
+        <section class="pane" data-pane="obs" hidden>
+          <div class="style-grid">
+            <label>위치
+              <select id="layout">
+                <option value="bottom">아래</option>
+                <option value="top">위</option>
+                <option value="left">왼쪽</option>
+                <option value="right">오른쪽</option>
+              </select>
+            </label>
+            <label>정렬
+              <select id="align">
+                <option value="left">왼쪽</option>
+                <option value="center">가운데</option>
+                <option value="right">오른쪽</option>
+              </select>
+            </label>
+            <label>글자색 <input id="color" type="color" value="#ffffff"></label>
+            <label>배경색 <input id="bgColor" type="color" value="#000000"></label>
+            <label>투명도 <input id="opacity" type="number" min="0" max="1" step="0.1" value="0.7"></label>
+          </div>
+          <div class="font-rows" id="fontRows"></div>
+          <button type="button" id="saveStyle">저장</button>
+          <p class="msg" id="styleMsg"></p>
+        </section>
+
+        <section class="pane" data-pane="tts" hidden>
+          <label class="toggle"><input id="ttsOnSetting" type="checkbox"> 미리보기 언어를 이 컴퓨터에서 읽기</label>
+          <label for="ttsRate">읽기 속도</label>
+          <input id="ttsRate" type="range" min="0.6" max="1.6" step="0.1" value="1">
+          <p class="msg" id="ttsMsg"></p>
+        </section>
+
+        <section class="pane" data-pane="account" hidden>
+          <dl class="facts">
+            <dt>계정</dt><dd id="accountEmail">-</dd>
+            <dt>잔액</dt><dd id="accountBalance">-</dd>
+            <dt>남은 시간</dt><dd id="accountRemaining">-</dd>
+          </dl>
+          <div class="row">
+            <button type="button" class="ghost" id="openCharge">충전하기</button>
+            <button type="button" class="ghost danger-text" id="signOut">로그아웃</button>
+          </div>
+          <p class="msg" id="accountMsg"></p>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="langModal">
+    <div class="modal-head"><h2>번역 언어</h2><button type="button" class="icon" data-close>✕</button></div>
+    <div class="chips" id="langChips"></div>
+  </dialog>
+
+  <dialog class="modal" id="startModal">
+    <div class="modal-head"><h2>시작</h2><button type="button" class="icon" data-close>✕</button></div>
+    <dl class="facts" id="startFacts"></dl>
+    <ul class="gaps" id="startGaps" hidden></ul>
+    <div class="row end">
+      <button type="button" class="ghost" data-close>취소</button>
+      <button type="button" class="go" id="confirmStart">시작</button>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="stopModal">
+    <div class="modal-head"><h2>종료</h2><button type="button" class="icon" data-close>✕</button></div>
+    <p>방송을 끝내고 기록을 내보냅니다.</p>
+    <label class="toggle"><input type="checkbox" id="exSource" checked> 원문</label>
+    <label class="toggle"><input type="checkbox" id="exTranslations" checked> 번역</label>
+    <label class="toggle"><input type="checkbox" id="exSummary" checked> 요약</label>
+    <div class="row end">
+      <button type="button" class="ghost" data-close>취소</button>
+      <button type="button" class="ghost" id="stopOnly">종료만</button>
+      <button type="button" class="stop" id="stopExport">종료하고 내보내기</button>
+    </div>
+    <p class="msg" id="stopMsg"></p>
+  </dialog>
+
+  <script src="../../docs/js/languages.js"></script>
+  <script src="../../docs/js/catalog.js"></script>
+  <script src="../../docs/js/speech-style-ui.js"></script>
+  <script src="../lib/user-text.js"></script>
+  <script src="studio.js"></script>
+</body>
+</html>

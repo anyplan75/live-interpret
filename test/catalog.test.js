@@ -66,20 +66,20 @@ test("browser audience links and speech locales stay ready", () => {
   assert.match(home, /index\.html\?church=demo-ab12/);
   const links = catalog.buildLinks(catalog.pagesBase, "demo-ab12", ["en", "ja"]);
   assert.equal(links.length, 2);
-  assert.match(links[0].listen, /listen\.html\?church=demo-ab12&lang=en/);
+  assert.match(links[0].listen, /\/viewer\/\?church=demo-ab12&lang=en/);
   const index = fs.readFileSync(path.join(__dirname, "..", "docs/index.html"), "utf8");
   const listen = fs.readFileSync(path.join(__dirname, "..", "docs/listen.html"), "utf8");
-  const viewer = fs.readFileSync(path.join(__dirname, "..", "docs/js/viewer.js"), "utf8");
+  const viewerPage = fs.readFileSync(path.join(__dirname, "..", "docs/viewer/index.html"), "utf8");
+  const tts = fs.readFileSync(path.join(__dirname, "..", "docs/js/tts.js"), "utf8");
   assert.match(index, /앱을 설치하지 않아도/);
   assert.match(index, /웹 청중/);
   assert.doesNotMatch(index, /admin\.html/);
-  assert.match(listen, /id="speakToggle"/);
-  assert.match(listen, /앱 설치 없이/);
-  assert.match(listen, /createLineSpeaker/);
-  assert.match(listen, /audience\.js/);
-  assert.match(viewer, /createLineSpeaker/);
-  assert.match(viewer, /onLines/);
-  assert.match(viewer, /pickVoice|startKeepAlive/);
+  assert.match(listen, /location\.replace\(`viewer\/\$\{location\.search\}/);
+  assert.match(viewerPage, /id="listenBtn"/);
+  assert.match(viewerPage, /createSpeechQueue/);
+  assert.match(viewerPage, /audience\.js/);
+  assert.match(tts, /pickVoice/);
+  assert.match(tts, /startKeepAlive|keepAlive/);
 });
 
 test("one platform key and church activation", () => {
@@ -127,7 +127,7 @@ test("owner and church logins split the controls", () => {
   const broadcast = fs.readFileSync(path.join(root, "broadcast/renderer/index.html"), "utf8");
   const renderer = fs.readFileSync(path.join(root, "broadcast/renderer/renderer.js"), "utf8");
   const main = fs.readFileSync(path.join(root, "broadcast/main.js"), "utf8");
-  const listen = fs.readFileSync(path.join(root, "docs/listen.html"), "utf8");
+  const listen = fs.readFileSync(path.join(root, "docs/viewer/index.html"), "utf8");
   const overlay = fs.readFileSync(path.join(root, "docs/overlay.html"), "utf8");
   const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
   const authJs = fs.readFileSync(path.join(root, "docs/js/auth.js"), "utf8");
@@ -300,7 +300,7 @@ test("firebase api key is not committed", () => {
   assert.match(example, /^DEPOSIT_HMAC_SECRET=$/m);
   assert.equal(/AIza[0-9A-Za-z\-_]{20,}/.test(example), false);
   const skip = new Set(["node_modules", ".git", "dist", "out"]);
-  // 웹 접속 키는 저장소에 두지 않습니다. 로컬은 serve-web, Pages는 webEnv 함수가 채웁니다.
+  // 웹 접속 키는 저장소에 두지 않습니다. 로컬은 serve-web, Pages는 webEnv 또는 RTDB webApiKey.
   const phoneKeyFile = path.join("docs", "js", "phone-firebase-env.js");
   const hits = [];
   function walk(dir) {
@@ -323,6 +323,7 @@ test("firebase api key is not committed", () => {
   const phoneKey = fs.readFileSync(path.join(root, phoneKeyFile), "utf8");
   assert.match(phoneKey, /FIREBASE_API_KEY/);
   assert.match(phoneKey, /webEnv/);
+  assert.match(phoneKey, /platform\/webApiKey/);
   assert.equal(/AIza[0-9A-Za-z\-_]{20,}/.test(phoneKey), false);
   assert.equal(/AIza/.test(fs.readFileSync(path.join(root, "docs/js/runtime-env.js"), "utf8")), false);
   for (const page of ["docs/face/index.html", "docs/admin.html"]) {

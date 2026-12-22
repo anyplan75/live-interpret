@@ -612,7 +612,7 @@
         name: meta.name,
         nameEn: meta.nameEn,
         flag: meta.flag,
-        listen: `${root}/listen.html?church=${id}&lang=${lang}`,
+        listen: `${root}/viewer/?church=${id}&lang=${lang}`,
         overlay: `${root}/overlay.html?church=${id}&lang=${lang}`,
       };
     });
