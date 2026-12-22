@@ -194,7 +194,7 @@ test("the top of the app is settings, start, and stop, and start opens settings 
   const engineStart = read("broadcast/lib/engine.js");
   assert.match(engineStart, /this\.monitor\(opts\.deviceKey \|\| ""/);
   assert.doesNotMatch(engineStart, /if \(!opts\.deviceKey\) throw new Error\("입력 장치를 먼저 선택해 주세요\."\)/);
-  const room = read("broadcast/renderer/room.js");
+  const room = read("broadcast/renderer/studio.js");
   assert.match(room, /listed\[0\]/);
   assert.match(room, /무신호/);
   const settingsBlock = html.slice(settingsAt, html.indexOf('id="heardTitle"'));
