@@ -13,7 +13,11 @@ const {
 } = require("./priority");
 const { createProPresenterClient } = require("./client");
 const { createLocalBridge } = require("./bridge");
-const { createMockSlideGenerator } = require("./mock");
+
+/** 설치본(asar)에서는 mock.js를 빼 두므로, 테스트에서만 필요할 때 읽는다. */
+function createMockSlideGenerator(opts) {
+  return require("./mock").createMockSlideGenerator(opts);
+}
 
 function createProPresenterHub(opts) {
   const options = opts && typeof opts === "object" ? opts : {};

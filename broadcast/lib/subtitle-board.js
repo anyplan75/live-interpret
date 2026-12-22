@@ -10,30 +10,40 @@ function publishLang(bucket) {
   const multi = entries.length > 1;
   if (!named && !multi) {
     const one = entries[0];
-    return withAt({ text: one.text, id: one.id, isFinal: one.isFinal }, one.at);
+    return withSrc(withAt({ text: one.text, id: one.id, isFinal: one.isFinal }, one.at), one.src);
   }
   const lines = {};
   entries.forEach((line) => {
-    lines[line.channelKey] = withAt({
+    lines[line.channelKey] = withSrc(withAt({
       text: line.text,
       id: line.id,
       isFinal: line.isFinal,
       name: line.name,
-    }, line.at);
+    }, line.at), line.src);
   });
   const latest = entries.reduce((best, line) => ((line.at || 0) >= (best.at || 0) ? line : best), entries[0]);
-  return withAt({
+  return withSrc(withAt({
     text: latest.text,
     id: latest.id,
     isFinal: latest.isFinal,
     name: latest.name,
     lines,
-  }, latest.at);
+  }, latest.at), latest.src);
 }
 
 function withAt(row, at) {
   if (at) row.at = at;
   return row;
+}
+
+function withSrc(row, src) {
+  if (src) row.src = src;
+  return row;
+}
+
+function cleanSrc(value) {
+  const code = String(value || "").trim();
+  return /^[A-Za-z]{2,3}(-[A-Za-z]{2,4})?$/.test(code) ? code : "";
 }
 
 function createSubtitleBoard() {
@@ -68,6 +78,7 @@ function createSubtitleBoard() {
             isFinal: row.isFinal !== false,
             name: String(row.name || "").trim(),
             at: Number(row.at) || 0,
+            src: cleanSrc(row.src),
           });
         }
         out[lang] = publishLang(bucket);

@@ -21,6 +21,13 @@ function phoneCard(html) {
   return html.slice(start, end);
 }
 
+// 강연 화면은 마이크 연결 코드를 docs/js/mic-link.js 에서 읽습니다. 두 파일을 함께 봅니다.
+function lecturePage() {
+  const page = read("docs/lecture/index.html");
+  assert.match(page, /src="\.\.\/js\/mic-link\.js"/);
+  return `${page}\n${read("docs/js/mic-link.js")}`;
+}
+
 test("a phone joins from the public https page and keeps the name on the subtitle", () => {
   const token = "a".repeat(32);
   assert.equal(
@@ -121,7 +128,7 @@ test("one connection id stays on the first device until it leaves", () => {
   assert.equal(org.validSessionPin("482"), false);
   assert.equal(org.makeConnectionId(Buffer.from([0, 1, 2, 3, 4, 5])).length, 6);
   assert.equal(org.makeSessionPin(Buffer.from([0, 42])), "0042");
-  const lecture = read("docs/lecture/index.html");
+  const lecture = lecturePage();
   const card = phoneCard(read("broadcast/renderer/index.html"));
   const rules = JSON.parse(read("firebase/live-interpret.rules.json"));
   const desk = rules["live-interpret"].lectureJoins.$joinId;
@@ -140,6 +147,9 @@ test("one connection id stays on the first device until it leaves", () => {
     token: "a".repeat(32),
     placeName: "은혜교회",
   });
+  assert.deepEqual(org.lectureJoinRecord("a".repeat(32), "", "demo-ab12"), { token: "a".repeat(32), church: "demo-ab12" });
+  assert.deepEqual(org.lectureJoinRecord("a".repeat(32), "", "bad/id"), { token: "a".repeat(32) });
+  assert.match(read("broadcast/main.js"), /lectureJoinRecord\(phoneJoin\.token, placeName, roomChurchId\)/);
   assert.match(String(desk[".write"]), /placeName/);
   assert.doesNotMatch(lecture, /id="joinId"/);
   assert.ok(lecture.indexOf('id="scanQr"') < lecture.indexOf('for="name"'));
@@ -229,7 +239,7 @@ test("one connection id stays on the first device until it leaves", () => {
   assert.match(screen, /split\("\?"\)/);
   assert.doesNotMatch(screen.slice(screen.indexOf("function webMicAddress"), screen.indexOf("function appendPhoneJoinCode")), /token/);
   assert.match(read("broadcast/lib/phone-join.js"), /refreshQrs/);
-  assert.match(read("docs/lecture/index.html"), /type: "hello", name/);
+  assert.match(lecturePage(), /type: "hello", name/);
   assert.doesNotMatch(screen, /음성 신호가 들어오고 있습니다/);
   assert.doesNotMatch(screen, /음성 신호가 아직 없습니다/);
   assert.doesNotMatch(screen, /연결됨/);
@@ -708,7 +718,7 @@ test("a phone that looks connected also feeds the translator", async () => {
   assert.equal(round.readInt16LE(0), 9);
   const answer = read("broadcast/phone/answer.html");
   const offer = read("docs/js/phone-offer.js");
-  const lecture = read("docs/lecture/index.html");
+  const lecture = lecturePage();
   assert.match(answer, /btoa/);
   assert.match(answer, /arrayBuffer/);
   assert.doesNotMatch(answer, /pcm: message\.data/);
@@ -756,7 +766,7 @@ test("named phones join through data-channel messages without a certificate", as
     assert.equal(desks.channels.length, 2);
     assert.equal(desks.url.includes(desks.channels[0].pin), false);
     assert.equal(desks.url.includes(desks.channels[1].pin), false);
-    assert.equal(desks.url, "https://anyplan75.github.io/live-interpret/lecture/");
+    assert.equal(desks.url, "https://anyplan75.github.io/live-interpret/participant/");
     const pinA = desks.channels[0].pin;
     const pinB = desks.channels[1].pin;
     server.ingestPcm("peer0001aa", Buffer.from([0, 1]));
@@ -811,7 +821,7 @@ test("each phone slot has its own lecture QR", async () => {
   assert.match(info.channels[0].qrDataUrl, /^data:image\/png;base64,/);
   assert.match(info.channels[1].qrDataUrl, /^data:image\/png;base64,/);
   assert.notEqual(info.channels[0].connectionId, info.channels[1].connectionId);
-  assert.equal(info.webMicUrl, "https://anyplan75.github.io/live-interpret/lecture/");
+  assert.equal(info.webMicUrl, "https://anyplan75.github.io/live-interpret/participant/");
   assert.equal(info.webMicUrl.includes("s="), false);
   assert.equal(info.webMicUrl.includes(token), false);
   const url = org.lectureSlotUrl("https://anyplan75.github.io/live-interpret", info.channels[0].connectionId, token);
@@ -824,6 +834,7 @@ test("each phone slot has its own lecture QR", async () => {
   assert.equal(parsed.token, token);
   const indexUrl = `https://anyplan75.github.io/live-interpret/lecture/index.html?c=${info.channels[0].connectionId}&s=${token}`;
   assert.equal(org.parseLectureSlot(indexUrl).connectionId, info.channels[0].connectionId);
+  assert.match(url, /\/participant\/\?c=/);
   assert.equal(org.parseLectureSlot(`https://evil.example/lecture/?c=${info.channels[0].connectionId}&s=${token}`), null);
   assert.equal(info.channels[0].qrDataUrl.includes(token), false);
   await server.stop();
@@ -970,7 +981,7 @@ function closeBrowser(chrome, profile) {
 test("qr join reaches the mac card immediately and the lecture mic stays up with the screen off", () => {
   const main = read("broadcast/main.js");
   const join = read("broadcast/lib/phone-join.js");
-  const lecture = read("docs/lecture/index.html");
+  const lecture = lecturePage();
   const page = read("ios/LiveInterpret/PageViewController.swift");
   assert.match(main, /disable-renderer-backgrounding/);
   assert.match(main, /WebRtcHideLocalIpsWithMdns,CalculateNativeWinOcclusion/);
@@ -1082,7 +1093,7 @@ test("a server hello updates the mac phone card without a lan address", async ()
   assert.equal(label.textContent, "휴대폰1 홍길동 켜짐");
   assert.equal(meter.children[0].dataset.phoneLevel, "1");
 
-  const lecture = read("docs/lecture/index.html");
+  const lecture = lecturePage();
   const linkFn = lecture.slice(lecture.indexOf("function startLink"), lecture.indexOf("pc.createOffer"));
   assert.match(linkFn, /postServer\("hello"/);
   assert.match(linkFn, /serverBase = base/);
@@ -1292,7 +1303,7 @@ test("the mac and the lecture page share one joined signal", async () => {
   assert.equal(server.info().channels[0].connected, true);
   assert.equal(server.info().channels[0].joining, false);
 
-  const lecture = read("docs/lecture/index.html");
+  const lecture = lecturePage();
   assert.match(lecture, /parts\[0\] === "joined"/);
   assert.match(lecture, /takeJoined/);
   assert.match(lecture, /if \(!current\.joined\) say\("마이크를 열었습니다/);
