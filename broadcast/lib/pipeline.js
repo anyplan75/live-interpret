@@ -331,14 +331,15 @@ class Pipeline {
     }
   }
 
+  /** 자막 행마다 말한 사람·채널·말한 언어(src)를 붙입니다. 모바일 자막은 src 로 원문을 찾습니다. */
   decoratePayload(payload) {
-    if (!this.speaker && !this.channelKey) return payload;
     const next = { ...payload };
     Object.keys(next).forEach((key) => {
       if (key === "_timestamp" || !next[key] || typeof next[key] !== "object") return;
       next[key] = { ...next[key] };
       if (this.speaker) next[key].name = this.speaker;
       if (this.channelKey) next[key].channelKey = this.channelKey;
+      if (this.sourceLang) next[key].src = this.sourceLang;
     });
     return next;
   }

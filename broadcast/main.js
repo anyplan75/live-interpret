@@ -171,9 +171,12 @@ async function requireChurch() {
   const link = await firebase.getAccountLink(session.localId);
   if (!link) throw new Error("이 계정에 연결된 방송 계정이 없습니다. 등록된 계정으로 로그인해 주세요.");
   const church = await firebase.getChurch(link.churchId);
-  if (!church || church.accountUid !== session.localId) {
+  if (!church) throw new Error("로그인한 계정이 이 방송과 맞지 않습니다. 다시 로그인해 주세요.");
+  // accounts/{uid} 연결을 신뢰한다. account 칸을 못 읽어도(옛 규칙·일시 401) 로그인을 막지 않는다.
+  if (church.accountUid && church.accountUid !== session.localId) {
     throw new Error("로그인한 계정이 이 방송과 맞지 않습니다. 다시 로그인해 주세요.");
   }
+  if (!church.accountUid) church.accountUid = session.localId;
   return church;
 }
 
@@ -478,7 +481,7 @@ function registerIpc() {
     const placeName = await currentPlaceName();
     await firebase.set(
       `lectureJoins/${connectionId}`,
-      orgServices.lectureJoinRecord(phoneJoin.token, placeName),
+      orgServices.lectureJoinRecord(phoneJoin.token, placeName, roomChurchId),
     );
   }
 
@@ -1082,7 +1085,14 @@ function registerIpc() {
   });
   ipcMain.handle("church:current", async () => {
     const church = await requireChurch();
-    const settings = await firebase.get(`churches/${church.id}/live/settings`);
+    // live/settings·preachers·billing 은 churches/{id} 부모 읽기(account/uid)에 묶여 있다.
+    // 로그인 직후 여기 401이 나도 로그인 자체는 유지되게, 칸마다 넘긴다.
+    let settings = null;
+    try {
+      settings = await firebase.get(`churches/${church.id}/live/settings`);
+    } catch (_) {
+      settings = null;
+    }
     const staged = stageSummary(church.id);
     let balanceKrw = 0;
     try {
@@ -1090,10 +1100,16 @@ function registerIpc() {
     } catch (_) {
       balanceKrw = 0;
     }
+    let preachers = [];
+    try {
+      preachers = await firebase.listPreachers(church.id);
+    } catch (_) {
+      preachers = [];
+    }
     return {
       church: publicChurch(church),
       style: catalog.styleFromSettings(settings),
-      preachers: await firebase.listPreachers(church.id),
+      preachers,
       bulletin: staged ? { fileName: staged.fileName, extracted: staged.extracted } : null,
       keyReady: Boolean(await cachePlatformKey()),
       balanceKrw,

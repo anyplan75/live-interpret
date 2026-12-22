@@ -10,6 +10,11 @@
       "openaiKey": {
         ".read": "auth != null && (auth.uid === root.child('live-interpret/admin/uid').val() || root.child('live-interpret/accounts').child(auth.uid).exists())",
         ".write": "auth != null && auth.uid === root.child('live-interpret/admin/uid').val()"
+      },
+      "webApiKey": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === root.child('live-interpret/admin/uid').val()",
+        ".validate": "newData.isString() && newData.val().length >= 20 && newData.val().length <= 128 && newData.val().matches(/^AIza[0-9A-Za-z_-]+$/)"
       }
     },
     "accounts": {
@@ -75,7 +80,7 @@
     "lectureJoins": {
       "$joinId": {
         ".read": "$joinId.matches(/^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/)",
-        ".write": "auth != null && (auth.uid === root.child('live-interpret/admin/uid').val() || root.child('live-interpret/accounts').child(auth.uid).exists()) && (!newData.exists() || (newData.hasChildren(['token']) && newData.child('token').val().matches(/^[a-f0-9]{32}$/) && (!newData.child('placeName').exists() || (newData.child('placeName').isString() && newData.child('placeName').val().length > 0 && newData.child('placeName').val().length <= 80)) && !newData.child('pin').exists() && !newData.child('password').exists()))"
+        ".write": "auth != null && (auth.uid === root.child('live-interpret/admin/uid').val() || root.child('live-interpret/accounts').child(auth.uid).exists()) && (!newData.exists() || (newData.hasChildren(['token']) && newData.child('token').val().matches(/^[a-f0-9]{32}$/) && (!newData.child('placeName').exists() || (newData.child('placeName').isString() && newData.child('placeName').val().length > 0 && newData.child('placeName').val().length <= 80)) && (!newData.child('church').exists() || (newData.child('church').isString() && newData.child('church').val().length > 0 && newData.child('church').val().length <= 64)) && !newData.child('pin').exists() && !newData.child('password').exists()))"
       }
     },
     "churches": {
@@ -90,7 +95,7 @@
           ".write": "auth != null && auth.uid === root.child('live-interpret/admin/uid').val()"
         },
         "createdAt": {
-          ".read": "auth != null && auth.uid === root.child('live-interpret/admin/uid').val()",
+          ".read": "auth != null && (auth.uid === root.child('live-interpret/admin/uid').val() || auth.uid === root.child('live-interpret/churches').child($churchId).child('account/uid').val())",
           ".write": "auth != null && auth.uid === root.child('live-interpret/admin/uid').val()"
         },
         "region": {

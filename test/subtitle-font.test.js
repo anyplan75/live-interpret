@@ -75,7 +75,7 @@ test("unsaved languages get the default face", () => {
 
 test("overlay and listener load only the selected face", () => {
   const overlay = read("docs/overlay.html");
-  const listen = read("docs/listen.html");
+  const listen = read("docs/viewer/index.html");
   const viewer = read("docs/js/viewer.js");
   assert.doesNotMatch(overlay, /fonts\.googleapis\.com|pretendard\.css/);
   assert.doesNotMatch(listen, /fonts\.googleapis\.com|pretendard\.css/);

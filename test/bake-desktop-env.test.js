@@ -64,3 +64,32 @@ test("packaged env text keeps a single key line", () => {
   assert.equal(bake.parseEnvValue('FIREBASE_API_KEY="quoted"\n', "FIREBASE_API_KEY"), "quoted");
   assert.throws(() => bake.packagedEnvText(""));
 });
+
+test("Actions bake uses FIREBASE_API_KEY env when .env file is absent", async () => {
+  const secret = "actions-web-key-only";
+  const appOut = fs.mkdtempSync(path.join(os.tmpdir(), "li-bake-actions-"));
+  fs.mkdirSync(path.join(appOut, "resources"), { recursive: true });
+  const logs = [];
+  const prevActions = process.env.GITHUB_ACTIONS;
+  const prevKey = process.env.FIREBASE_API_KEY;
+  process.env.GITHUB_ACTIONS = "true";
+  process.env.FIREBASE_API_KEY = secret;
+  try {
+    const dest = await bake({
+      appOutDir: appOut,
+      electronPlatformName: "win32",
+    }, {
+      projectDir: appOut,
+      log: (message) => logs.push(message),
+    });
+    assert.equal(fs.readFileSync(dest, "utf8"), `FIREBASE_API_KEY=${secret}\n`);
+    assert.match(logs.join("\n"), /GitHub Actions 비밀/);
+    assert.equal(logs.join("\n").includes(secret), false);
+  } finally {
+    if (prevActions === undefined) delete process.env.GITHUB_ACTIONS;
+    else process.env.GITHUB_ACTIONS = prevActions;
+    if (prevKey === undefined) delete process.env.FIREBASE_API_KEY;
+    else process.env.FIREBASE_API_KEY = prevKey;
+    fs.rmSync(appOut, { recursive: true, force: true });
+  }
+});

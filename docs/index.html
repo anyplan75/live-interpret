@@ -40,7 +40,7 @@
       const allow = new Set(codes);
       const langs = LI.catalog.languages.filter((lang) => allow.has(lang.code));
       grid.innerHTML = langs.map((lang) => `
-        <a class="lang-link" href="listen.html?church=${encodeURIComponent(churchId)}&lang=${encodeURIComponent(lang.code)}">
+        <a class="lang-link" href="viewer/?church=${encodeURIComponent(churchId)}&lang=${encodeURIComponent(lang.code)}">
           <span class="flag">${lang.flag}</span>
           <span>${lang.name}</span>
           <span class="hint">${lang.nameEn}</span>
