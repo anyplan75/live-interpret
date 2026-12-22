@@ -375,17 +375,27 @@
         paintMic();
       }
 
+      async function readJoinRecord(connectionId) {
+        const url = org.lectureJoinRecordUrl(LI.catalog.firebase.databaseURL, LI.catalog.firebase.rootPath, connectionId);
+        const res = await fetch(url, { cache: "no-store" });
+        const body = res.ok ? await res.json() : null;
+        if (!state.churchId && body && LI.catalog.isChurchId(body.church)) state.churchId = body.church;
+        return body;
+      }
+
       async function lookupNumber() {
         const id = org.normalizeConnectionId(els.number.value);
         if (!id) throw new Error("연결 번호 6자리를 확인해 주세요.");
-        const url = org.lectureJoinRecordUrl(LI.catalog.firebase.databaseURL, LI.catalog.firebase.rootPath, id);
-        const res = await fetch(url, { cache: "no-store" });
-        const body = res.ok ? await res.json() : null;
+        const body = await readJoinRecord(id);
         const token = body && typeof body.token === "string" ? body.token : "";
         if (!org.validToken(token)) throw new Error("이 연결 번호를 찾지 못했습니다.");
-        if (!state.churchId && body && LI.catalog.isChurchId(body.church)) state.churchId = body.church;
         return { connectionId: id, token };
       }
+
+      // QR 주소에는 계정 번호가 없어서, 연결 번호 기록(lectureJoins)의 church 로 자막 위치를 찾습니다.
+      const churchReady = state.churchId || !state.slot
+        ? Promise.resolve()
+        : readJoinRecord(state.slot.connectionId).catch(() => null);
 
       els.form.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -414,6 +424,7 @@
         els.enter.disabled = true;
         try {
           if (!state.slot) state.slot = await lookupNumber();
+          else await churchReady;
           me.name = name;
           me.spoken = spoken;
           setView(view);
@@ -501,7 +512,8 @@
       paintMic();
       paintHear();
       if (!tts.supported) els.hear.disabled = true;
-      if (state.churchId) {
+      churchReady.then(() => {
+        if (!state.churchId) return;
         LI.db.useChurch(state.churchId);
         LI.db.init().then(() => {
           const off = LI.db.onValue("settings", (settings) => {
@@ -509,7 +521,7 @@
           });
           window.addEventListener("pagehide", off, { once: true });
         }).catch(() => {});
-      }
+      });
     })();
   </script>
 </body>

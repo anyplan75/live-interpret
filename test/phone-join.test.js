@@ -147,6 +147,9 @@ test("one connection id stays on the first device until it leaves", () => {
     token: "a".repeat(32),
     placeName: "은혜교회",
   });
+  assert.deepEqual(org.lectureJoinRecord("a".repeat(32), "", "demo-ab12"), { token: "a".repeat(32), church: "demo-ab12" });
+  assert.deepEqual(org.lectureJoinRecord("a".repeat(32), "", "bad/id"), { token: "a".repeat(32) });
+  assert.match(read("broadcast/main.js"), /lectureJoinRecord\(phoneJoin\.token, placeName, roomChurchId\)/);
   assert.match(String(desk[".write"]), /placeName/);
   assert.doesNotMatch(lecture, /id="joinId"/);
   assert.ok(lecture.indexOf('id="scanQr"') < lecture.indexOf('for="name"'));
@@ -763,7 +766,7 @@ test("named phones join through data-channel messages without a certificate", as
     assert.equal(desks.channels.length, 2);
     assert.equal(desks.url.includes(desks.channels[0].pin), false);
     assert.equal(desks.url.includes(desks.channels[1].pin), false);
-    assert.equal(desks.url, "https://anyplan75.github.io/live-interpret/lecture/");
+    assert.equal(desks.url, "https://anyplan75.github.io/live-interpret/participant/");
     const pinA = desks.channels[0].pin;
     const pinB = desks.channels[1].pin;
     server.ingestPcm("peer0001aa", Buffer.from([0, 1]));
@@ -818,7 +821,7 @@ test("each phone slot has its own lecture QR", async () => {
   assert.match(info.channels[0].qrDataUrl, /^data:image\/png;base64,/);
   assert.match(info.channels[1].qrDataUrl, /^data:image\/png;base64,/);
   assert.notEqual(info.channels[0].connectionId, info.channels[1].connectionId);
-  assert.equal(info.webMicUrl, "https://anyplan75.github.io/live-interpret/lecture/");
+  assert.equal(info.webMicUrl, "https://anyplan75.github.io/live-interpret/participant/");
   assert.equal(info.webMicUrl.includes("s="), false);
   assert.equal(info.webMicUrl.includes(token), false);
   const url = org.lectureSlotUrl("https://anyplan75.github.io/live-interpret", info.channels[0].connectionId, token);
@@ -831,6 +834,7 @@ test("each phone slot has its own lecture QR", async () => {
   assert.equal(parsed.token, token);
   const indexUrl = `https://anyplan75.github.io/live-interpret/lecture/index.html?c=${info.channels[0].connectionId}&s=${token}`;
   assert.equal(org.parseLectureSlot(indexUrl).connectionId, info.channels[0].connectionId);
+  assert.match(url, /\/participant\/\?c=/);
   assert.equal(org.parseLectureSlot(`https://evil.example/lecture/?c=${info.channels[0].connectionId}&s=${token}`), null);
   assert.equal(info.channels[0].qrDataUrl.includes(token), false);
   await server.stop();

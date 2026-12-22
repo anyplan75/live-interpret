@@ -66,7 +66,7 @@ test("browser audience links and speech locales stay ready", () => {
   assert.match(home, /index\.html\?church=demo-ab12/);
   const links = catalog.buildLinks(catalog.pagesBase, "demo-ab12", ["en", "ja"]);
   assert.equal(links.length, 2);
-  assert.match(links[0].listen, /listen\.html\?church=demo-ab12&lang=en/);
+  assert.match(links[0].listen, /\/viewer\/\?church=demo-ab12&lang=en/);
   const index = fs.readFileSync(path.join(__dirname, "..", "docs/index.html"), "utf8");
   const listen = fs.readFileSync(path.join(__dirname, "..", "docs/listen.html"), "utf8");
   const viewerPage = fs.readFileSync(path.join(__dirname, "..", "docs/viewer/index.html"), "utf8");
