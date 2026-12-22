@@ -483,7 +483,7 @@ function registerIpc() {
     const placeName = await currentPlaceName();
     await firebase.set(
       `lectureJoins/${connectionId}`,
-      orgServices.lectureJoinRecord(phoneJoin.token, placeName),
+      orgServices.lectureJoinRecord(phoneJoin.token, placeName, roomChurchId),
     );
   }
 

@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#121212">
+  <title>실시간 자막</title>
+  <link rel="stylesheet" href="../css/mobile.css?v=20261221a">
+</head>
+<body>
+  <header class="topbar">
+    <div class="left"><span class="live-dot" id="liveDot">LIVE</span></div>
+    <select class="lang-select" id="langSelect" aria-label="언어"></select>
+    <div class="right">
+      <button type="button" class="icon-btn" id="prefsBtn" aria-expanded="false" aria-controls="prefs" aria-label="보기 설정">가</button>
+    </div>
+  </header>
+  <div class="recover" id="recover" role="status" hidden>연결 복구 중...</div>
+  <div class="sheet" id="prefs" hidden>
+    <div class="row">
+      <span>글자 크기</span>
+      <div class="seg" id="sizeSeg">
+        <button type="button" data-size="0" aria-label="작게">가</button>
+        <button type="button" data-size="1" aria-label="보통" style="font-size:17px">가</button>
+        <button type="button" data-size="2" aria-label="크게" style="font-size:21px">가</button>
+      </div>
+    </div>
+    <div class="row">
+      <span>화면</span>
+      <div class="seg" id="themeSeg">
+        <button type="button" data-theme="dark">다크</button>
+        <button type="button" data-theme="light">라이트</button>
+      </div>
+    </div>
+    <label class="switch-row">원문 함께 보기 <input type="checkbox" id="origToggle"></label>
+  </div>
+
+  <main class="stage" id="stage" aria-live="polite"><p class="waiting">자막을 기다리는 중...</p></main>
+  <button type="button" class="to-latest" id="toLatest" hidden>↓ 최신</button>
+
+  <footer class="bottombar">
+    <button type="button" class="listen-btn" id="listenBtn" aria-pressed="false">
+      <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span id="listenLabel">음성 듣기</span>
+    </button>
+    <div class="seg" id="rateSeg" aria-label="읽기 속도">
+      <button type="button" data-rate="0.9">0.9x</button>
+      <button type="button" data-rate="1">1.0x</button>
+      <button type="button" data-rate="1.2">1.2x</button>
+    </div>
+  </footer>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <script src="../js/languages.js?v=20261221a"></script>
+  <script src="../js/runtime-env.js?v=20261221a"></script>
+  <script src="../js/catalog.js?v=20261221a"></script>
+  <script src="../js/db.js?v=20261221a"></script>
+  <script src="../js/viewer.js?v=20261221a"></script>
+  <script src="../js/audience.js?v=20261221a"></script>
+  <script src="../js/tts.js?v=20261221a"></script>
+  <script src="../js/live-captions.js?v=20261221a"></script>
+  <script src="../js/mobile-shell.js?v=20261221a"></script>
+  <script>
+    (function () {
+      const shell = LI.mobileShell;
+      const esc = shell.escapeHtml;
+      const churchId = LI.catalog.churchIdFromQuery(location.search);
+      const select = document.getElementById("langSelect");
+      const stage = document.getElementById("stage");
+      const liveDot = document.getElementById("liveDot");
+      const listenBtn = document.getElementById("listenBtn");
+      const listenLabel = document.getElementById("listenLabel");
+      const prefsBtn = document.getElementById("prefsBtn");
+      const prefs = document.getElementById("prefs");
+      const origToggle = document.getElementById("origToggle");
+      const banner = shell.createBanner(document.getElementById("recover"));
+      const follow = shell.followLatest(stage, document.getElementById("toLatest"));
+      const SIZE_SCALE = [0.82, 1, 1.25];
+      const key = (name) => `li_viewer_${name}`;
+      const state = {
+        size: Math.min(2, Math.max(0, parseInt(shell.readPref(key("size"), "1"), 10) || 0)),
+        theme: shell.readPref(key("theme"), "dark") === "light" ? "light" : "dark",
+        orig: shell.readPref(key("orig"), "0") === "1",
+        rate: Number(shell.readPref(key("rate"), "1")) || 1,
+        connected: true,
+        active: false,
+        blocked: false,
+        settings: null,
+      };
+      const queryLang = new URLSearchParams(location.search).get("lang");
+      const initialLang = queryLang || shell.readPref(churchId ? `${key("lang")}_${churchId}` : key("lang"), "") || "en";
+      const store = LI.liveCaptions.createCaptionStore({ lang: initialLang, maxLines: 60 });
+      const tts = LI.tts.createSpeechQueue({ lang: initialLang, rate: state.rate, onState: paintListen });
+      let presence = null;
+      let unsubs = [];
+
+      shell.holdWakeLock();
+
+      function paintDot() {
+        liveDot.classList.toggle("on", state.connected && state.active && !state.blocked);
+        liveDot.classList.toggle("warn", !state.connected);
+      }
+
+      function paintListen(s) {
+        const now = s || tts.state();
+        listenBtn.classList.toggle("on", now.enabled);
+        listenBtn.classList.toggle("speaking", now.enabled && now.speaking);
+        listenBtn.setAttribute("aria-pressed", now.enabled ? "true" : "false");
+        listenLabel.textContent = now.enabled ? "음성 듣는 중" : "음성 듣기";
+      }
+
+      function paintSeg(seg, attr, value) {
+        seg.querySelectorAll("button").forEach((btn) => {
+          btn.setAttribute("aria-pressed", String(btn.dataset[attr]) === String(value) ? "true" : "false");
+        });
+      }
+
+      function applyLook() {
+        const code = store.getLang();
+        const meta = LI.catalog.langByCode[code];
+        const profile = Object.assign({ fontSize: 26, lineHeight: 1.7, letterSpacing: "-0.01em", wordBreak: "keep-all", fontWeight: 650 },
+          (meta && meta.readability) || {});
+        const root = document.documentElement;
+        root.style.setProperty("--cap-size", `${Math.round(profile.fontSize * SIZE_SCALE[state.size])}px`);
+        root.style.setProperty("--cap-line", String(profile.lineHeight));
+        root.style.setProperty("--cap-spacing", profile.letterSpacing);
+        root.style.setProperty("--cap-break", profile.wordBreak);
+        root.style.setProperty("--cap-weight", String(profile.fontWeight));
+        const saved = state.settings && state.settings[code] ? state.settings[code].font : undefined;
+        root.style.setProperty("--cap-family", LI.viewer.useSubtitleFont(saved, code));
+        document.body.classList.toggle("theme-light", state.theme === "light");
+        document.querySelector('meta[name="theme-color"]').content = state.theme === "light" ? "#F4F4F5" : "#121212";
+        stage.lang = code;
+        paintSeg(document.getElementById("sizeSeg"), "size", state.size);
+        paintSeg(document.getElementById("themeSeg"), "theme", state.theme);
+        paintSeg(document.getElementById("rateSeg"), "rate", state.rate);
+        origToggle.checked = state.orig;
+      }
+
+      function waiting(text) {
+        stage.innerHTML = `<p class="waiting">${esc(text)}</p>`;
+      }
+
+      function render() {
+        if (!state.active) return;
+        const lines = store.lines();
+        if (!lines.length) {
+          waiting("자막을 기다리는 중...");
+          return;
+        }
+        stage.innerHTML = lines.map((line) => {
+          const badge = line.name ? `<span class="badge">${esc(line.name)}</span>` : "";
+          const orig = state.orig && line.original && line.original !== line.text
+            ? `<div class="cap-orig">${esc(line.original)}</div>` : "";
+          return `<article class="cap${line.isFinal ? "" : " interim"}">${badge}<div class="cap-text">${esc(line.text)}</div>${orig}</article>`;
+        }).join("");
+        follow.afterRender();
+      }
+
+      function speakable(lines) {
+        const lang = store.getLang();
+        return lines.filter((line) => line.isFinal).map((line) => ({
+          key: `${lang}|${line.key}|${line.id ? "" : line.text}`,
+          text: line.text,
+          lang,
+        }));
+      }
+
+      function onPayload(payload) {
+        if (!store.ingest(payload)) return;
+        render();
+        speakable(store.lines()).forEach((item) => tts.enqueue(item));
+      }
+
+      function fillLangs(allowed) {
+        const chosen = LI.viewer.fillLangSelect(select, store.getLang(), allowed);
+        if (chosen !== store.getLang()) chooseLang(chosen);
+      }
+
+      function chooseLang(code) {
+        store.setLang(code);
+        tts.setLang(code);
+        tts.markSeen(speakable(store.lines()));
+        shell.writePref(churchId ? `${key("lang")}_${churchId}` : key("lang"), code);
+        const url = new URL(location.href);
+        url.searchParams.set("lang", code);
+        history.replaceState(null, "", url);
+        if (presence) presence.setLang(code);
+        applyLook();
+        render();
+      }
+
+      select.addEventListener("change", () => chooseLang(select.value));
+
+      prefsBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        prefs.hidden = !prefs.hidden;
+        prefsBtn.setAttribute("aria-expanded", prefs.hidden ? "false" : "true");
+      });
+      prefs.addEventListener("click", (event) => event.stopPropagation());
+      document.addEventListener("click", () => {
+        prefs.hidden = true;
+        prefsBtn.setAttribute("aria-expanded", "false");
+      });
+      document.getElementById("sizeSeg").addEventListener("click", (event) => {
+        const btn = event.target.closest("button[data-size]");
+        if (!btn) return;
+        state.size = Number(btn.dataset.size);
+        shell.writePref(key("size"), state.size);
+        applyLook();
+        follow.afterRender();
+      });
+      document.getElementById("themeSeg").addEventListener("click", (event) => {
+        const btn = event.target.closest("button[data-theme]");
+        if (!btn) return;
+        state.theme = btn.dataset.theme === "light" ? "light" : "dark";
+        shell.writePref(key("theme"), state.theme);
+        applyLook();
+      });
+      origToggle.addEventListener("change", () => {
+        state.orig = origToggle.checked;
+        shell.writePref(key("orig"), state.orig ? "1" : "0");
+        render();
+      });
+      document.getElementById("rateSeg").addEventListener("click", (event) => {
+        const btn = event.target.closest("button[data-rate]");
+        if (!btn) return;
+        state.rate = Number(btn.dataset.rate) || 1;
+        tts.setRate(state.rate);
+        shell.writePref(key("rate"), state.rate);
+        applyLook();
+      });
+
+      if (!tts.supported) listenBtn.disabled = true;
+      listenBtn.addEventListener("click", async () => {
+        if (tts.isEnabled()) {
+          tts.disable();
+        } else {
+          tts.markSeen(speakable(store.lines()));
+          await tts.enable();
+        }
+        if (presence) presence.setHear(tts.isEnabled());
+        paintListen();
+      });
+
+      function stopLive() {
+        unsubs.forEach((off) => off());
+        unsubs = [];
+        if (presence) presence.stop();
+        presence = null;
+        tts.cancel();
+        store.clear();
+      }
+
+      async function startLive() {
+        if (unsubs.length) return;
+        waiting("자막을 기다리는 중...");
+        presence = LI.audience.startPresence({
+          lang: store.getLang(),
+          hear: tts.isEnabled(),
+          onBlocked: () => {
+            state.blocked = true;
+            paintDot();
+            waiting("지금은 입장 인원이 가득 찼습니다. 잠시 뒤 다시 열어 주세요.");
+          },
+        });
+        await presence.ready;
+        if (presence && presence.isBlocked()) return;
+        state.blocked = false;
+        unsubs.push(LI.db.onValue("subtitles", onPayload));
+        unsubs.push(LI.db.onValue("settings", (settings) => {
+          state.settings = settings;
+          fillLangs(LI.viewer.activeLangCodesFromSettings(settings));
+          applyLook();
+        }));
+        paintDot();
+      }
+
+      applyLook();
+      paintListen();
+      paintDot();
+      if (!churchId) {
+        state.active = false;
+        waiting("링크가 올바르지 않습니다.");
+        fillLangs(["ko", ...LI.catalog.defaultSelectedTargets()]);
+        return;
+      }
+      LI.db.useChurch(churchId);
+      fillLangs(["ko", ...LI.catalog.defaultSelectedTargets()]);
+      LI.db.init().then(() => {
+        shell.watchFirebase((on) => {
+          state.connected = on;
+          banner.set("firebase", !on);
+          paintDot();
+        });
+        LI.db.onValue(`churches/${churchId}/active`, (value) => {
+          state.active = LI.catalog.churchIsActive(value);
+          paintDot();
+          if (state.active) startLive().catch(() => {});
+          else {
+            stopLive();
+            waiting("지금은 통역을 하지 않습니다.");
+          }
+        });
+      }).catch(() => {
+        banner.set("firebase", true);
+      });
+    })();
+  </script>
+</body>
+</html>
