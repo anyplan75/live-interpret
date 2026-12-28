@@ -95,7 +95,7 @@ function createWindow() {
     minWidth: 760,
     minHeight: 640,
     backgroundColor: "#0f1419",
-    title: "통역 설정",
+    title: "통역 설정 · Smart CAST",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,

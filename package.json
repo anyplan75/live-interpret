@@ -39,7 +39,7 @@
   },
   "build": {
     "appId": "com.anyplan.live-interpret",
-    "productName": "실시간 통역시스템",
+    "productName": "Smart CAST",
     "asar": true,
     "asarUnpack": [
       "**/node_modules/audify/build/Release/**"
@@ -81,7 +81,7 @@
           "arch": ["arm64"]
         }
       ],
-      "artifactName": "live-interpret-${version}-mac-${arch}.${ext}",
+      "artifactName": "Smart CAST-${version}-mac-${arch}.${ext}",
       "category": "public.app-category.music",
       "identity": "ZJYZ656BL8",
       "minimumSystemVersion": "12.0",
@@ -92,7 +92,7 @@
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
         "NSMicrophoneUsageDescription": "말하는 음성을 실시간으로 인식하기 위해 마이크 입력이 필요합니다. 음성은 저장하지 않습니다.",
-        "CFBundleDisplayName": "실시간 통역시스템",
+        "CFBundleDisplayName": "Smart CAST",
         "ITSAppUsesNonExemptEncryption": false
       },
       "executableName": "live-interpret"
@@ -104,14 +104,14 @@
           "arch": ["arm64"]
         }
       ],
-      "artifactName": "live-interpret-${version}-mas-${arch}.${ext}",
+      "artifactName": "Smart CAST-${version}-mas-${arch}.${ext}",
       "category": "public.app-category.music",
       "entitlements": "build/entitlements.mas.plist",
       "entitlementsInherit": "build/entitlements.mas.inherit.plist",
       "entitlementsLoginHelper": "build/entitlements.mas.inherit.plist",
       "extendInfo": {
         "NSMicrophoneUsageDescription": "말하는 음성을 실시간으로 인식하기 위해 마이크 입력이 필요합니다. 음성은 저장하지 않습니다.",
-        "CFBundleDisplayName": "실시간 통역시스템",
+        "CFBundleDisplayName": "Smart CAST",
         "ElectronTeamID": "ZJYZ656BL8",
         "ITSAppUsesNonExemptEncryption": false
       },
@@ -129,16 +129,17 @@
           "arch": ["x64"]
         }
       ],
-      "artifactName": "live-interpret-setup-${version}-${arch}.${ext}"
+      "artifactName": "Smart CAST-setup-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
+      "include": "build/installer.nsh",
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "실시간 통역시스템",
-      "uninstallDisplayName": "실시간 통역시스템",
+      "shortcutName": "Smart CAST",
+      "uninstallDisplayName": "Smart CAST",
       "deleteAppDataOnUninstall": false
     }
   }

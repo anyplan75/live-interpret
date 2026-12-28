@@ -115,11 +115,11 @@ function alignMasHelperNames(context, log) {
   const appOutDir = context && context.appOutDir;
   if (!appOutDir || path.basename(appOutDir).indexOf("mas-") !== 0) return;
   const script = path.join(__dirname, "name-mac-app.js");
-  const result = spawnSync(process.execPath, [script, appOutDir, "--nfd-bundle-name"], { encoding: "utf8" });
+  const result = spawnSync(process.execPath, [script, appOutDir, "--mas-bundle-name"], { encoding: "utf8" });
   if (result.status !== 0) {
     throw new Error(String(result.stderr || result.stdout || "앱 이름표를 맞추지 못했습니다."));
   }
-  log("맥 앱스토어 앱 이름표를 도우미 폴더와 같은 한글 저장 방식으로 맞췄습니다.");
+  log("맥 앱스토어 앱 이름표를 도우미 폴더 이름과 맞췄습니다.");
 }
 
 module.exports = bakeInto;

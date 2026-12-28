@@ -13,7 +13,7 @@ test("desktop package receives only the firebase web key", async () => {
   const secret = "web-key-for-package-only";
   const other = "do-not-ship-this-secret";
   const appOut = fs.mkdtempSync(path.join(os.tmpdir(), "li-bake-"));
-  fs.mkdirSync(path.join(appOut, "실시간 통역시스템.app", "Contents"), { recursive: true });
+  fs.mkdirSync(path.join(appOut, "Smart CAST.app", "Contents"), { recursive: true });
   const logs = [];
   try {
     const dest = await bake({
@@ -40,7 +40,7 @@ test("desktop package receives only the firebase web key", async () => {
 test("mas bake keeps world-readable env for App Store sandbox", async () => {
   const secret = "mas-web-key-only";
   const appOut = fs.mkdtempSync(path.join(os.tmpdir(), "li-bake-mas-"));
-  fs.mkdirSync(path.join(appOut, "실시간 통역시스템.app", "Contents"), { recursive: true });
+  fs.mkdirSync(path.join(appOut, "Smart CAST.app", "Contents"), { recursive: true });
   const logs = [];
   try {
     const dest = await bake({

@@ -78,7 +78,7 @@ function main() {
 
   const pkg = require(path.join(root, "package.json"));
   const version = pkg.version || "0.0.0";
-  const pkgPath = path.join(root, "dist", `live-interpret-${version}-mas-arm64.pkg`);
+  const pkgPath = path.join(root, "dist", `Smart CAST-${version}-mas-arm64.pkg`);
   if (fs.existsSync(pkgPath)) {
     console.log(pkgPath);
   }
