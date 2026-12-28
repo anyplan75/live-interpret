@@ -147,4 +147,4 @@ xcrun altool --upload-app \
   --apiIssuer "$ASC_ISSUER_ID" \
   2>&1 | redact_log
 
-echo "업로드 요청을 보냈습니다. 앱 이름: 실시간 통역 / 번들: ${BUNDLE_ID}"
+echo "업로드 요청을 보냈습니다. 앱 이름: Smart CAST / 번들: ${BUNDLE_ID}"

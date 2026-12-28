@@ -20,8 +20,9 @@ const orgServices = require("../docs/js/org-services");
 const cost = require("./lib/cost");
 const { userText } = require("./lib/user-text");
 const sessionExport = require("./lib/session-export");
+const { keepUserData } = require("./lib/user-data");
 
-app.setName("live-interpret");
+keepUserData(app);
 app.commandLine.appendSwitch("disable-renderer-backgrounding");
 app.commandLine.appendSwitch("disable-features", "WebRtcHideLocalIpsWithMdns,CalculateNativeWinOcclusion");
 
@@ -375,7 +376,7 @@ function createWindow() {
     minWidth: 1200,
     minHeight: 760,
     backgroundColor: "#121212",
-    title: "실시간 통역시스템",
+    title: "Smart CAST",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,

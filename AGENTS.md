@@ -1,4 +1,4 @@
-# 실시간 통역시스템 (live-interpret) — 에이전트 안내
+# Smart CAST (live-interpret) — 에이전트 안내
 
 방송실 PC가 설교 음성을 받아 고른 언어로 교정·번역하고, 성도 자막과 OBS 오버레이로 보내는 앱입니다.
 Electron 방송실 앱(`broadcast/`), GitHub Pages 웹(`docs/`), 입금 함수(`functions/`), 아이폰 셸(`ios/`)로 이루어져 있고, 데이터는 Firebase RTDB `live-interpret/` 경로만 씁니다.
@@ -46,6 +46,6 @@ npm run web              # docs/ 를 http://127.0.0.1:8080 에서 확인
 
 ## 실행 파일 (EXE 폴더)
 - 만든 설치·실행 파일은 `EXE/<기기>/`에 둡니다. 기기 폴더: `맥`, `윈도우` (아이폰은 TestFlight로 배포)
-- 파일 이름: `<앱이름>-<기기>-<버전>[-빌드N][-아키텍처].<확장자>` (예: `실시간통역시스템-윈도우-0.1.59-x64.exe`)
+- 파일 이름: `<앱이름>-<기기>-<버전>[-빌드N][-아키텍처].<확장자>` (예: `Smart CAST-윈도우-0.1.74-x64.exe`)
 - 예전 버전은 지우지 않고 같이 둡니다. 새 버전을 만들면 버전·빌드 번호를 올려 새 이름으로 넣습니다.
 - `EXE/`는 git에 올리지 않습니다(이 Mac의 `.git/info/exclude`와 `.cursorignore`로 제외). Cursor·Devin 모두 소스로 읽거나 고치지 않습니다.

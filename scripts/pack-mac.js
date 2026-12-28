@@ -70,7 +70,7 @@ function main() {
   const env = { ...process.env };
   const builderArgs = ["--mac", "dir", "--arm64"];
   const builder = path.join(root, "node_modules", ".bin", "electron-builder");
-  const displayApp = path.join(root, "dist", "mac-arm64", "실시간 통역시스템.app");
+  const displayApp = path.join(root, "dist", "mac-arm64", "Smart CAST.app");
 
   if (!fs.existsSync(builder)) {
     console.error("electron-builder 가 없습니다. 먼저 npm install 을 실행하세요.");
@@ -132,7 +132,7 @@ function main() {
     ], env);
   }
   if (dist) {
-    const dmg = path.join(root, "dist", `실시간 통역시스템-${pkg.version}-mac-arm64.dmg`);
+    const dmg = path.join(root, "dist", `Smart CAST-${pkg.version}-mac-arm64.dmg`);
     makeDirectDmg(displayApp, dmg);
     console.log(dmg);
   }
@@ -148,7 +148,7 @@ function makeDirectDmg(appPath, outPath) {
     if (fs.existsSync(outPath)) fs.unlinkSync(outPath);
     const created = spawnSync("hdiutil", [
       "create",
-      "-volname", "실시간 통역시스템",
+      "-volname", "Smart CAST",
       "-srcfolder", staging,
       "-ov",
       "-format", "UDZO",

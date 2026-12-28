@@ -2,10 +2,13 @@ const { spawnSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 
-// Electron looks up helpers by the main app's ASCII CFBundleName.
-// Finder shows 실시간 통역시스템.app. The executable stays live-interpret.
-const DISPLAY_APP = "실시간 통역시스템.app";
-const BUNDLE_NAME = "live-interpret";
+// Electron은 메인 앱의 CFBundleName으로 도우미(Helper) 폴더를 찾는다. 둘이 다르면 앱이 시작하자마자 꺼진다.
+// 한글 이름은 맥 디스크의 풀어쓰기 저장 때문에 글자가 어긋난 적이 있어 ASCII 이름만 받는다.
+const PRODUCT_NAME = "Smart CAST";
+if (!/^[\x20-\x7e]+$/.test(PRODUCT_NAME)) throw new Error("맥 앱 이름은 ASCII 글자만 씁니다.");
+const DISPLAY_APP = `${PRODUCT_NAME}.app`;
+// 실행 파일 이름은 표시 이름이 바뀌어도 그대로 둔다.
+const EXECUTABLE_NAME = "live-interpret";
 const DEFAULT_DIR = path.join(__dirname, "..", "dist", "mac-arm64");
 
 function plistGet(file, key) {
@@ -28,7 +31,7 @@ function helperBase(appFileName) {
   const base = appFileName.replace(/\.app$/, "");
   const match = base.match(/ Helper( \(GPU\)| \(Plugin\)| \(Renderer\))?$/);
   if (!match) return "";
-  return `${BUNDLE_NAME} Helper${match[1] || ""}`;
+  return `${PRODUCT_NAME} Helper${match[1] || ""}`;
 }
 
 function renameExecutable(macOsDir, fromName, toName) {
@@ -68,10 +71,10 @@ function alignMacAppNames(dir, options = {}) {
   }
   const plist = path.join(appPath, "Contents", "Info.plist");
   const macOs = path.join(appPath, "Contents", "MacOS");
-  renameExecutable(macOs, plistGet(plist, "CFBundleExecutable"), BUNDLE_NAME);
-  plistSet(plist, "CFBundleExecutable", BUNDLE_NAME);
-  plistSet(plist, "CFBundleName", BUNDLE_NAME);
-  plistSet(plist, "CFBundleDisplayName", "실시간 통역시스템");
+  renameExecutable(macOs, plistGet(plist, "CFBundleExecutable"), EXECUTABLE_NAME);
+  plistSet(plist, "CFBundleExecutable", EXECUTABLE_NAME);
+  plistSet(plist, "CFBundleName", PRODUCT_NAME);
+  plistSet(plist, "CFBundleDisplayName", PRODUCT_NAME);
 
   if (options.keepBundleName) {
     console.log(appPath);
@@ -87,7 +90,7 @@ function alignMacAppNames(dir, options = {}) {
 }
 
 function mainApp(dir) {
-  const fresh = path.join(dir, `${BUNDLE_NAME}.app`);
+  const fresh = path.join(dir, `${EXECUTABLE_NAME}.app`);
   if (fs.existsSync(fresh)) return fresh;
   const wanted = path.join(dir, DISPLAY_APP);
   if (fs.existsSync(wanted)) return wanted;
@@ -98,14 +101,12 @@ function mainApp(dir) {
   return path.join(dir, apps[0]);
 }
 
-const PRODUCT_NAME = "실시간 통역시스템";
-
-// 맥 디스크는 한글을 풀어 저장한다. 앱 이름표가 모아쓰기이면 도우미 경로 글자가 달라 시작하자마자 끊긴다.
+// 앱스토어판은 electron-builder가 만든 도우미 이름을 그대로 두고 메인 앱의 이름표만 맞춘다.
 function alignMasBundleName(dir) {
   const appPath = mainApp(dir);
   const plist = path.join(appPath, "Contents", "Info.plist");
-  plistSet(plist, "CFBundleName", PRODUCT_NAME.normalize("NFD"));
-  plistSet(plist, "CFBundleDisplayName", PRODUCT_NAME.normalize("NFC"));
+  plistSet(plist, "CFBundleName", PRODUCT_NAME);
+  plistSet(plist, "CFBundleDisplayName", PRODUCT_NAME);
   console.log(appPath);
   return appPath;
 }
@@ -114,11 +115,11 @@ if (require.main === module) {
   const args = process.argv.slice(2);
   const dirArg = args.find((arg) => !arg.startsWith("--"));
   const dir = dirArg || DEFAULT_DIR;
-  if (args.includes("--nfd-bundle-name")) {
+  if (args.includes("--mas-bundle-name")) {
     alignMasBundleName(dir);
   } else {
     alignMacAppNames(dir, { keepBundleName: args.includes("--keep-bundle-name") });
   }
 }
 
-module.exports = { alignMacAppNames, alignMasBundleName, BUNDLE_NAME, PRODUCT_NAME };
+module.exports = { alignMacAppNames, alignMasBundleName, EXECUTABLE_NAME, PRODUCT_NAME };

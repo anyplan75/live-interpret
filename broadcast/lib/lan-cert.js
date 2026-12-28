@@ -40,7 +40,7 @@ function ensureCa(dir) {
   cert.serialNumber = crypto.randomBytes(16).toString("hex");
   cert.validity.notBefore = stamp(-5 * 60 * 1000);
   cert.validity.notAfter = stamp(DAYS * 24 * 60 * 60 * 1000);
-  const attrs = [{ name: "commonName", value: "Live Interpret LAN" }];
+  const attrs = [{ name: "commonName", value: "Smart CAST LAN" }];
   cert.setSubject(attrs);
   cert.setIssuer(attrs);
   cert.setExtensions([
@@ -130,7 +130,7 @@ function mobileconfig(caPem) {
       <key>PayloadDescription</key>
       <string>송출 컴퓨터의 마이크 페이지를 열기 위한 인증서</string>
       <key>PayloadDisplayName</key>
-      <string>실시간 통역 마이크</string>
+      <string>Smart CAST 마이크</string>
       <key>PayloadIdentifier</key>
       <string>com.anyplan.live-interpret.lan-ca</string>
       <key>PayloadType</key>
@@ -142,7 +142,7 @@ function mobileconfig(caPem) {
     </dict>
   </array>
   <key>PayloadDisplayName</key>
-  <string>실시간 통역 마이크</string>
+  <string>Smart CAST 마이크</string>
   <key>PayloadIdentifier</key>
   <string>com.anyplan.live-interpret.lan-trust</string>
   <key>PayloadRemovalDisallowed</key>

@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>실시간 통역시스템</title>
+  <title>Smart CAST</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
   <link rel="stylesheet" href="css/main.css?v=20261202c">
 </head>
 <body>
   <div class="container">
     <header class="brand">
-      <div class="church" id="churchName">실시간 통역시스템</div>
+      <div class="church" id="churchName">Smart CAST</div>
       <div class="sub" id="churchSub">앱을 설치하지 않아도 됩니다. 언어를 고르면 브라우저에서 자막이 열립니다. 웹 청중은 휴대폰 입력 8대와 별개입니다.</div>
     </header>
     <section class="card" id="missing" hidden>
@@ -64,7 +64,7 @@
         const name = await LI.db.get(`churches/${churchId}/name`);
         if (name) {
           document.getElementById("churchName").textContent = name;
-          document.title = `${name} · 실시간 통역시스템`;
+          document.title = `${name} · Smart CAST`;
         }
         LI.db.onValue(`churches/${churchId}/active`, (value) => {
           const active = LI.catalog.churchIsActive(value);
